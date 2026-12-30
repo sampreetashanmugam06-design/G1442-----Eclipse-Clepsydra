@@ -48,6 +48,7 @@ const state = {
   lastFrameTime: null,
   selectedVesselIndex: 1,
   valveOpenings: VESSEL_POSITIONS.map(() => 50),
+  droplets: [],
 };
 const stars = createStarfield(STAR_COUNT);
 
@@ -69,6 +70,13 @@ function createStarfield(count) {
 
 function update(deltaTime) {
   state.elapsedTime += deltaTime;
+  state.droplets = state.droplets.filter((droplet) => {
+    droplet.age += deltaTime;
+    droplet.x += droplet.velocityX * deltaTime;
+    droplet.y += droplet.velocityY * deltaTime;
+    droplet.velocityY += 180 * deltaTime;
+    return droplet.age < droplet.lifetime;
+  });
 }
 
 function drawRadialGlow(width, height) {
@@ -746,6 +754,69 @@ function drawValveControls(width, height) {
   });
 }
 
+function spawnDropletBurst(index) {
+  const { x, y } = getValveLayout(canvas.width, canvas.height, index);
+
+  for (let droplet = 0; droplet < 10; droplet += 1) {
+    const lifetime = 0.45 + Math.random() * 0.35;
+
+    state.droplets.push({
+      age: 0,
+      lifetime,
+      radius: 3 + Math.random() * 2.5,
+      velocityX: (Math.random() - 0.5) * 110,
+      velocityY: -35 - Math.random() * 75,
+      x: x + (Math.random() - 0.5) * 12,
+      y: y - 8,
+    });
+  }
+}
+
+function adjustValve(index, change) {
+  if (index < 0 || index >= state.currentLevel.vesselCount) {
+    return false;
+  }
+
+  const opening = state.valveOpenings[index];
+  const nextOpening = Math.max(0, Math.min(100, opening + change));
+
+  if (nextOpening === opening) {
+    return false;
+  }
+
+  state.valveOpenings[index] = nextOpening;
+  spawnDropletBurst(index);
+  return true;
+}
+
+function drawDroplets() {
+  context.save();
+  context.fillStyle = colors.cyan;
+  context.shadowColor = colors.cyan;
+  context.shadowBlur = 7;
+
+  for (const droplet of state.droplets) {
+    context.globalAlpha = 1 - droplet.age / droplet.lifetime;
+    context.beginPath();
+    context.moveTo(droplet.x, droplet.y - droplet.radius * 1.5);
+    context.quadraticCurveTo(
+      droplet.x + droplet.radius,
+      droplet.y,
+      droplet.x,
+      droplet.y + droplet.radius
+    );
+    context.quadraticCurveTo(
+      droplet.x - droplet.radius,
+      droplet.y,
+      droplet.x,
+      droplet.y - droplet.radius * 1.5
+    );
+    context.fill();
+  }
+
+  context.restore();
+}
+
 function getValveControlHit(x, y) {
   for (let index = 0; index < VESSEL_POSITIONS.length; index += 1) {
     const { buttons } = getValveLayout(canvas.width, canvas.height, index);
@@ -820,10 +891,7 @@ function handleCanvasClick(event) {
   const control = getValveControlHit(point.x, point.y);
 
   if (control) {
-    state.valveOpenings[control.index] = Math.max(
-      0,
-      Math.min(100, state.valveOpenings[control.index] + control.change)
-    );
+    adjustValve(control.index, control.change);
     canvas.focus({ preventScroll: true });
     return;
   }
@@ -839,6 +907,18 @@ function handleCanvasClick(event) {
 function handleCanvasKeyDown(event) {
   const key = event.key.toLowerCase();
   let direction = 0;
+
+  if (key === "arrowup" || key === "w") {
+    event.preventDefault();
+    adjustValve(state.selectedVesselIndex, 10);
+    return;
+  }
+
+  if (key === "arrowdown" || key === "s") {
+    event.preventDefault();
+    adjustValve(state.selectedVesselIndex, -10);
+    return;
+  }
 
   if (key === "arrowleft" || key === "a") {
     direction = -1;
@@ -890,6 +970,7 @@ function render() {
   drawPedestals(width, height, deckY);
   drawGlassVessels(width, height, deckY);
   drawValveControls(width, height);
+  drawDroplets();
 
   context.fillStyle = colors.ivory;
   context.font = "24px Segoe UI, sans-serif";
