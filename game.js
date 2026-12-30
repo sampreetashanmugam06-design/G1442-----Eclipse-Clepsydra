@@ -15,6 +15,10 @@ const tideMetric = document.querySelector("#tide-value");
 if (!(tideMetric instanceof HTMLElement)) {
   throw new Error("The tide status indicator could not be found.");
 }
+const scoreMetric = document.querySelector("#score-value");
+if (!(scoreMetric instanceof HTMLElement)) {
+  throw new Error("The score indicator could not be found.");
+}
 
 const palette = getComputedStyle(document.documentElement);
 const colors = {
@@ -29,6 +33,9 @@ const colors = {
 };
 const MAX_DELTA_TIME_SECONDS = 0.05;
 const STAR_COUNT = 95;
+const TARGET_FILL_LEVEL = 0.44;
+const LOCK_TOLERANCE = 0.055;
+const LOCK_SCORE = 100;
 const LEVEL_CONFIGS = [
   {
     id: 1,
@@ -52,12 +59,17 @@ const state = {
   elapsedTime: 0,
   lastFrameTime: null,
   selectedVesselIndex: 1,
+  score: 0,
   tideElapsedSeconds: 0,
   tideLevel: 0,
   tideMode: "FLOOD",
   valveOpenings: VESSEL_POSITIONS.map(() => 50),
-  vesselFillLevels: VESSEL_POSITIONS.map(() => 0.44),
+  vesselFillLevels: VESSEL_POSITIONS.map(() => TARGET_FILL_LEVEL),
+  lockedVessels: VESSEL_POSITIONS.map(() => false),
   droplets: [],
+  lockFeedback: "",
+  lockFeedbackIsSuccess: false,
+  lockFeedbackUntil: 0,
 };
 const stars = createStarfield(STAR_COUNT);
 
@@ -100,6 +112,10 @@ function update(deltaTime) {
   const unlockedCount = Math.min(state.currentLevel.vesselCount, VESSEL_POSITIONS.length);
 
   for (let index = 0; index < unlockedCount; index += 1) {
+    if (state.lockedVessels[index]) {
+      continue;
+    }
+
     const opening = state.valveOpenings[index] / 100;
     const levelChange = direction * opening * 0.035 * speedMultiplier * deltaTime;
 
@@ -431,22 +447,23 @@ function drawBalconyRailings(width, height, deckY) {
   context.restore();
 }
 
-function drawPedestalHalo(centerX, deckY, radiusX, active, index) {
+function drawPedestalHalo(centerX, deckY, radiusX, active, locked, index) {
   const pulse = 0.72 + ((Math.sin(state.elapsedTime * 2.2 + index) + 1) / 2) * 0.28;
+  const color = locked ? colors.gold : colors.cyan;
 
   context.save();
-  context.globalAlpha = active ? pulse : 0.2;
-  context.strokeStyle = colors.cyan;
-  context.lineWidth = active ? 2.5 : 1.2;
-  context.shadowColor = colors.cyan;
-  context.shadowBlur = active ? 24 : 7;
+  context.globalAlpha = locked ? 0.88 : active ? pulse : 0.2;
+  context.strokeStyle = color;
+  context.lineWidth = locked ? 2 : active ? 2.5 : 1.2;
+  context.shadowColor = color;
+  context.shadowBlur = locked ? 16 : active ? 24 : 7;
   context.beginPath();
   context.ellipse(centerX, deckY - 1, radiusX, 7, 0, 0, Math.PI * 2);
   context.stroke();
   context.restore();
 }
 
-function drawStonePedestal(centerX, deckY, height, width, active) {
+function drawStonePedestal(centerX, deckY, height, width, active, locked) {
   const pedestalHeight = height * 0.13;
   const topY = deckY - pedestalHeight;
   const shaftTopY = topY + 21;
@@ -497,7 +514,7 @@ function drawStonePedestal(centerX, deckY, height, width, active) {
   context.fillRect(centerX - width * 0.4, shaftBottomY - 2, width * 0.8, 3);
 
   context.globalAlpha = 0.58;
-  context.strokeStyle = active ? colors.gold : colors.brass;
+  context.strokeStyle = active || locked ? colors.gold : colors.brass;
   context.lineWidth = 1;
   context.strokeRect(centerX - width * 0.17, topY + 28, width * 0.34, height * 0.052);
   context.beginPath();
@@ -510,7 +527,7 @@ function drawStonePedestal(centerX, deckY, height, width, active) {
 
   context.globalAlpha = 1;
   context.strokeStyle = colors.gold;
-  context.lineWidth = active ? 2 : 1;
+  context.lineWidth = active || locked ? 2 : 1;
   context.beginPath();
   context.moveTo(centerX - width * 0.45, topY + 9);
   context.lineTo(centerX + width * 0.45, topY + 9);
@@ -564,19 +581,23 @@ function traceVesselPath(centerX, topY, width, height) {
   context.closePath();
 }
 
-function drawVesselLiquid(centerX, topY, width, height, index, active) {
+function drawVesselLiquid(centerX, topY, width, height, index, active, locked) {
   const leftX = centerX - width * 0.47;
   const rightX = centerX + width * 0.47;
   const bottomY = topY + height;
+  const wavePhase = state.elapsedTime * 1.6 + index * 1.7;
   const levelY =
     topY +
     height * (1 - state.vesselFillLevels[index]) +
-    Math.sin(state.elapsedTime * 1.6 + index * 1.7) * 2;
+    (locked ? 0 : Math.sin(wavePhase) * 2);
   const phase = state.elapsedTime * 2.5 + index;
   const liquid = context.createLinearGradient(0, levelY, 0, bottomY);
 
-  liquid.addColorStop(0, "rgba(117, 220, 232, 0.56)");
-  liquid.addColorStop(0.22, colors.cyan);
+  liquid.addColorStop(
+    0,
+    locked ? "rgba(223, 186, 113, 0.62)" : "rgba(117, 220, 232, 0.56)"
+  );
+  liquid.addColorStop(0.22, locked ? colors.gold : colors.cyan);
   liquid.addColorStop(1, colors.darkRaised);
 
   context.fillStyle = liquid;
@@ -584,7 +605,7 @@ function drawVesselLiquid(centerX, topY, width, height, index, active) {
   context.moveTo(leftX, levelY);
   for (let step = 0; step <= 24; step += 1) {
     const x = leftX + ((rightX - leftX) * step) / 24;
-    const y = levelY + Math.sin((x - centerX) * 0.12 + phase) * 2.5;
+    const y = levelY + (locked ? 0 : Math.sin((x - centerX) * 0.12 + phase) * 2.5);
 
     context.lineTo(x, y);
   }
@@ -594,12 +615,12 @@ function drawVesselLiquid(centerX, topY, width, height, index, active) {
   context.fill();
 
   context.globalAlpha = active ? 0.95 : 0.72;
-  context.strokeStyle = colors.cyan;
+  context.strokeStyle = locked ? colors.gold : colors.cyan;
   context.lineWidth = 1.7;
   context.beginPath();
   for (let step = 0; step <= 24; step += 1) {
     const x = leftX + ((rightX - leftX) * step) / 24;
-    const y = levelY + Math.sin((x - centerX) * 0.12 + phase) * 2.5;
+    const y = levelY + (locked ? 0 : Math.sin((x - centerX) * 0.12 + phase) * 2.5);
 
     if (step === 0) {
       context.moveTo(x, y);
@@ -611,7 +632,7 @@ function drawVesselLiquid(centerX, topY, width, height, index, active) {
   context.globalAlpha = 1;
 }
 
-function drawGlassVessel(centerX, bottomY, index, active) {
+function drawGlassVessel(centerX, bottomY, index, active, locked) {
   const vesselWidth = canvas.width * 0.065;
   const vesselHeight = canvas.height * 0.15;
   const topY = bottomY - vesselHeight;
@@ -634,9 +655,9 @@ function drawGlassVessel(centerX, bottomY, index, active) {
   context.clip();
   context.fillStyle = glass;
   context.fillRect(centerX - halfWidth, topY, vesselWidth, vesselHeight);
-  drawVesselLiquid(centerX, topY, vesselWidth, vesselHeight, index, active);
+  drawVesselLiquid(centerX, topY, vesselWidth, vesselHeight, index, active, locked);
 
-  const targetY = topY + vesselHeight * 0.56;
+  const targetY = topY + vesselHeight * (1 - TARGET_FILL_LEVEL);
   context.globalAlpha = 0.96;
   context.strokeStyle = colors.gold;
   context.lineWidth = 1.5;
@@ -674,10 +695,10 @@ function drawGlassVessel(centerX, bottomY, index, active) {
   context.save();
   traceVesselPath(centerX, topY, vesselWidth, vesselHeight);
   context.globalAlpha = 0.9;
-  context.strokeStyle = colors.cyan;
+  context.strokeStyle = locked ? colors.gold : colors.cyan;
   context.lineWidth = 1.8;
-  context.shadowColor = colors.cyan;
-  context.shadowBlur = active ? 9 : 4;
+  context.shadowColor = locked ? colors.gold : colors.cyan;
+  context.shadowBlur = locked ? 12 : active ? 9 : 4;
   context.stroke();
 
   context.shadowBlur = 0;
@@ -695,11 +716,14 @@ function drawGlassVessels(width, height, deckY) {
   const vesselBottomY = pedestalTopY + 10;
 
   VESSEL_POSITIONS.forEach((position, index) => {
+    const locked = state.lockedVessels[index];
+
     drawGlassVessel(
       width * position,
       vesselBottomY,
       index,
-      index === state.selectedVesselIndex
+      index === state.selectedVesselIndex,
+      locked
     );
   });
 }
@@ -796,11 +820,17 @@ function drawValveControlButton(button) {
 
 function drawValveControls(width, height) {
   state.valveOpenings.forEach((opening, index) => {
+    if (index >= state.currentLevel.vesselCount) {
+      return;
+    }
+
     const layout = getValveLayout(width, height, index);
 
     drawGateValve(layout.x, layout.y, opening);
     drawValveOpeningBadge(layout.x, layout.y - 31, opening);
-    layout.buttons.forEach(drawValveControlButton);
+    if (!state.lockedVessels[index]) {
+      layout.buttons.forEach(drawValveControlButton);
+    }
   });
 }
 
@@ -823,7 +853,11 @@ function spawnDropletBurst(index) {
 }
 
 function adjustValve(index, change) {
-  if (index < 0 || index >= state.currentLevel.vesselCount) {
+  if (
+    index < 0 ||
+    index >= state.currentLevel.vesselCount ||
+    state.lockedVessels[index]
+  ) {
     return false;
   }
 
@@ -868,7 +902,7 @@ function drawDroplets() {
 }
 
 function getValveControlHit(x, y) {
-  for (let index = 0; index < VESSEL_POSITIONS.length; index += 1) {
+  for (const index of getUnlockedVesselIndices()) {
     const { buttons } = getValveLayout(canvas.width, canvas.height, index);
 
     for (const button of buttons) {
@@ -893,7 +927,9 @@ function getCanvasPoint(event) {
 function getUnlockedVesselIndices() {
   const unlockedCount = Math.min(state.currentLevel.vesselCount, VESSEL_POSITIONS.length);
 
-  return Array.from({ length: unlockedCount }, (_, index) => index);
+  return Array.from({ length: unlockedCount }, (_, index) => index).filter(
+    (index) => !state.lockedVessels[index]
+  );
 }
 
 function selectAdjacentVessel(direction) {
@@ -912,6 +948,37 @@ function selectAdjacentVessel(direction) {
       : (currentPosition + direction + unlockedVessels.length) % unlockedVessels.length;
 
   state.selectedVesselIndex = unlockedVessels[nextPosition];
+}
+
+function lockSelectedVessel() {
+  const index = state.selectedVesselIndex;
+  if (index >= state.currentLevel.vesselCount || state.lockedVessels[index]) {
+    return false;
+  }
+
+  const difference = Math.abs(state.vesselFillLevels[index] - TARGET_FILL_LEVEL);
+  const isSynchronized = difference <= LOCK_TOLERANCE;
+
+  if (isSynchronized) {
+    state.lockedVessels[index] = true;
+    state.vesselFillLevels[index] = TARGET_FILL_LEVEL;
+    state.score += LOCK_SCORE;
+    scoreMetric.textContent = String(state.score).padStart(3, "0");
+
+    const remainingVessels = getUnlockedVesselIndices();
+    if (remainingVessels.length > 0) {
+      state.selectedVesselIndex =
+        remainingVessels.find((vesselIndex) => vesselIndex > index) ?? remainingVessels[0];
+    }
+
+    state.lockFeedback = `VESSEL SYNCHRONIZED +${LOCK_SCORE}`;
+  } else {
+    state.lockFeedback = `OUT OF SYNC - ${(difference * 100).toFixed(1)}% OFF TARGET`;
+  }
+
+  state.lockFeedbackIsSuccess = isSynchronized;
+  state.lockFeedbackUntil = state.elapsedTime + 1.8;
+  return isSynchronized;
 }
 
 function getVesselHitIndex(x, y) {
@@ -958,6 +1025,12 @@ function handleCanvasKeyDown(event) {
   const key = event.key.toLowerCase();
   let direction = 0;
 
+  if (key === " " || key === "enter") {
+    event.preventDefault();
+    lockSelectedVessel();
+    return;
+  }
+
   if (key === "arrowup" || key === "w") {
     event.preventDefault();
     adjustValve(state.selectedVesselIndex, 10);
@@ -996,10 +1069,33 @@ function drawPedestals(width, height, deckY) {
   VESSEL_POSITIONS.forEach((position, index) => {
     const centerX = width * position;
     const active = index === state.selectedVesselIndex;
+    const locked = state.lockedVessels[index];
 
-    drawPedestalHalo(centerX, deckY, pedestalWidth * (active ? 0.82 : 0.7), active, index);
-    drawStonePedestal(centerX, deckY, height, pedestalWidth, active);
+    drawPedestalHalo(
+      centerX,
+      deckY,
+      pedestalWidth * (active ? 0.82 : 0.7),
+      active,
+      locked,
+      index
+    );
+    drawStonePedestal(centerX, deckY, height, pedestalWidth, active, locked);
   });
+}
+
+function drawLockFeedback(width, height) {
+  if (state.elapsedTime >= state.lockFeedbackUntil) {
+    return;
+  }
+
+  context.save();
+  context.globalAlpha = Math.min(1, state.lockFeedbackUntil - state.elapsedTime);
+  context.fillStyle = state.lockFeedbackIsSuccess ? colors.gold : colors.ivory;
+  context.font = "bold 15px Segoe UI, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(state.lockFeedback, width / 2, height * 0.18);
+  context.restore();
 }
 
 function render() {
@@ -1021,6 +1117,7 @@ function render() {
   drawGlassVessels(width, height, deckY);
   drawValveControls(width, height);
   drawDroplets();
+  drawLockFeedback(width, height);
 
   context.fillStyle = colors.ivory;
   context.font = "24px Segoe UI, sans-serif";
