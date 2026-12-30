@@ -456,6 +456,189 @@ function drawStonePedestal(centerX, deckY, height, width, active) {
   context.restore();
 }
 
+function traceVesselPath(centerX, topY, width, height) {
+  const halfWidth = width / 2;
+  const neckHalfWidth = width * 0.22;
+  const bottomY = topY + height;
+
+  context.beginPath();
+  context.moveTo(centerX - neckHalfWidth, topY);
+  context.lineTo(centerX + neckHalfWidth, topY);
+  context.lineTo(centerX + neckHalfWidth, topY + height * 0.12);
+  context.bezierCurveTo(
+    centerX + neckHalfWidth,
+    topY + height * 0.24,
+    centerX + halfWidth,
+    topY + height * 0.24,
+    centerX + halfWidth,
+    topY + height * 0.38
+  );
+  context.lineTo(centerX + halfWidth, bottomY - height * 0.18);
+  context.bezierCurveTo(
+    centerX + halfWidth,
+    bottomY - height * 0.05,
+    centerX + halfWidth * 0.72,
+    bottomY,
+    centerX,
+    bottomY
+  );
+  context.bezierCurveTo(
+    centerX - halfWidth * 0.72,
+    bottomY,
+    centerX - halfWidth,
+    bottomY - height * 0.05,
+    centerX - halfWidth,
+    bottomY - height * 0.18
+  );
+  context.lineTo(centerX - halfWidth, topY + height * 0.38);
+  context.bezierCurveTo(
+    centerX - halfWidth,
+    topY + height * 0.24,
+    centerX - neckHalfWidth,
+    topY + height * 0.24,
+    centerX - neckHalfWidth,
+    topY + height * 0.12
+  );
+  context.closePath();
+}
+
+function drawVesselLiquid(centerX, topY, width, height, index, active) {
+  const leftX = centerX - width * 0.47;
+  const rightX = centerX + width * 0.47;
+  const bottomY = topY + height;
+  const levelY =
+    topY +
+    height * 0.56 +
+    Math.sin(state.elapsedTime * 1.6 + index * 1.7) * 2;
+  const phase = state.elapsedTime * 2.5 + index;
+  const liquid = context.createLinearGradient(0, levelY, 0, bottomY);
+
+  liquid.addColorStop(0, "rgba(117, 220, 232, 0.56)");
+  liquid.addColorStop(0.22, colors.cyan);
+  liquid.addColorStop(1, colors.darkRaised);
+
+  context.fillStyle = liquid;
+  context.beginPath();
+  context.moveTo(leftX, levelY);
+  for (let step = 0; step <= 24; step += 1) {
+    const x = leftX + ((rightX - leftX) * step) / 24;
+    const y = levelY + Math.sin((x - centerX) * 0.12 + phase) * 2.5;
+
+    context.lineTo(x, y);
+  }
+  context.lineTo(rightX, bottomY);
+  context.lineTo(leftX, bottomY);
+  context.closePath();
+  context.fill();
+
+  context.globalAlpha = active ? 0.95 : 0.72;
+  context.strokeStyle = colors.cyan;
+  context.lineWidth = 1.7;
+  context.beginPath();
+  for (let step = 0; step <= 24; step += 1) {
+    const x = leftX + ((rightX - leftX) * step) / 24;
+    const y = levelY + Math.sin((x - centerX) * 0.12 + phase) * 2.5;
+
+    if (step === 0) {
+      context.moveTo(x, y);
+    } else {
+      context.lineTo(x, y);
+    }
+  }
+  context.stroke();
+  context.globalAlpha = 1;
+}
+
+function drawGlassVessel(centerX, bottomY, index, active) {
+  const vesselWidth = canvas.width * 0.065;
+  const vesselHeight = canvas.height * 0.15;
+  const topY = bottomY - vesselHeight;
+  const halfWidth = vesselWidth / 2;
+  const neckHalfWidth = vesselWidth * 0.22;
+  const glass = context.createLinearGradient(
+    centerX - halfWidth,
+    topY,
+    centerX + halfWidth,
+    topY
+  );
+
+  glass.addColorStop(0, "rgba(117, 220, 232, 0.22)");
+  glass.addColorStop(0.28, "rgba(241, 237, 220, 0.06)");
+  glass.addColorStop(0.72, "rgba(117, 220, 232, 0.1)");
+  glass.addColorStop(1, "rgba(117, 220, 232, 0.2)");
+
+  context.save();
+  traceVesselPath(centerX, topY, vesselWidth, vesselHeight);
+  context.clip();
+  context.fillStyle = glass;
+  context.fillRect(centerX - halfWidth, topY, vesselWidth, vesselHeight);
+  drawVesselLiquid(centerX, topY, vesselWidth, vesselHeight, index, active);
+
+  const targetY = topY + vesselHeight * 0.56;
+  context.globalAlpha = 0.96;
+  context.strokeStyle = colors.gold;
+  context.lineWidth = 1.5;
+  context.shadowColor = colors.gold;
+  context.shadowBlur = 7;
+  context.beginPath();
+  context.moveTo(centerX - halfWidth * 0.88, targetY);
+  context.lineTo(centerX + halfWidth * 0.88, targetY);
+  context.stroke();
+
+  context.shadowBlur = 0;
+  context.globalAlpha = 0.78;
+  context.strokeStyle = colors.ivory;
+  context.lineWidth = active ? 2.6 : 1.8;
+  context.beginPath();
+  context.moveTo(centerX - halfWidth * 0.72, topY + vesselHeight * 0.34);
+  context.bezierCurveTo(
+    centerX - halfWidth * 0.8,
+    topY + vesselHeight * 0.48,
+    centerX - halfWidth * 0.64,
+    topY + vesselHeight * 0.7,
+    centerX - halfWidth * 0.58,
+    bottomY - vesselHeight * 0.12
+  );
+  context.stroke();
+
+  context.globalAlpha = 0.42;
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(centerX + halfWidth * 0.72, topY + vesselHeight * 0.38);
+  context.lineTo(centerX + halfWidth * 0.72, bottomY - vesselHeight * 0.2);
+  context.stroke();
+  context.restore();
+
+  context.save();
+  traceVesselPath(centerX, topY, vesselWidth, vesselHeight);
+  context.globalAlpha = 0.9;
+  context.strokeStyle = colors.cyan;
+  context.lineWidth = 1.8;
+  context.shadowColor = colors.cyan;
+  context.shadowBlur = active ? 9 : 4;
+  context.stroke();
+
+  context.shadowBlur = 0;
+  context.strokeStyle = colors.gold;
+  context.globalAlpha = 0.88;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.ellipse(centerX, topY + 1, neckHalfWidth, 2.5, 0, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+}
+
+function drawGlassVessels(width, height, deckY) {
+  const positions = [0.28, 0.5, 0.72];
+  const pedestalTopY = deckY - height * 0.13;
+  const vesselBottomY = pedestalTopY + 10;
+  const activeIndex = 1;
+
+  positions.forEach((position, index) => {
+    drawGlassVessel(width * position, vesselBottomY, index, index === activeIndex);
+  });
+}
+
 function drawPedestals(width, height, deckY) {
   const positions = [0.28, 0.5, 0.72];
   const pedestalWidth = width * 0.105;
@@ -486,6 +669,7 @@ function render() {
   const deckY = drawBalconyPlatform(width, height);
   drawBalconyRailings(width, height, deckY);
   drawPedestals(width, height, deckY);
+  drawGlassVessels(width, height, deckY);
 
   context.fillStyle = colors.ivory;
   context.font = "24px Segoe UI, sans-serif";
