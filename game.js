@@ -19,9 +19,17 @@ const tideMetric = document.querySelector("#tide-value");
 if (!(tideMetric instanceof HTMLElement)) {
   throw new Error("The tide status indicator could not be found.");
 }
+const chamberMetric = document.querySelector("#chamber-value");
+if (!(chamberMetric instanceof HTMLElement)) {
+  throw new Error("The chamber indicator could not be found.");
+}
 const scoreMetric = document.querySelector("#score-value");
 if (!(scoreMetric instanceof HTMLElement)) {
   throw new Error("The score indicator could not be found.");
+}
+const timeMetric = document.querySelector("#time-value");
+if (!(timeMetric instanceof HTMLElement)) {
+  throw new Error("The time indicator could not be found.");
 }
 const stabilityValue = document.querySelector("#stability-value");
 if (!(stabilityValue instanceof HTMLElement)) {
@@ -89,7 +97,7 @@ const state = {
   currentLevel: LEVEL_CONFIGS[0],
   deltaTime: 0,
   elapsedTime: 0,
-  shadowElapsedSeconds: 0,
+  gameplayElapsedSeconds: 0,
   lastFrameTime: null,
   selectedVesselIndex: 1,
   score: 0,
@@ -127,12 +135,12 @@ function createStarfield(count) {
 
 function getEclipseShadow(width, height) {
   const delay = state.currentLevel.shadowDelaySeconds ?? DEFAULT_SHADOW_DELAY_SECONDS;
-  if (state.shadowElapsedSeconds < delay) {
+  if (state.gameplayElapsedSeconds < delay) {
     return null;
   }
 
   const sweepProgress =
-    ((state.shadowElapsedSeconds - delay) % SHADOW_SWEEP_PERIOD_SECONDS) /
+    ((state.gameplayElapsedSeconds - delay) % SHADOW_SWEEP_PERIOD_SECONDS) /
     SHADOW_SWEEP_PERIOD_SECONDS;
 
   return {
@@ -176,7 +184,7 @@ function update(deltaTime) {
   }
 
   if (!introModal.open) {
-    state.shadowElapsedSeconds += deltaTime;
+    state.gameplayElapsedSeconds += deltaTime;
   }
 
   state.elapsedTime += deltaTime;
@@ -193,8 +201,6 @@ function update(deltaTime) {
 
   if (tideMode !== state.tideMode) {
     state.tideMode = tideMode;
-    tideMetric.textContent = tideMode;
-
     if (!introModal.open) {
       const pulseY = canvas.height * 0.62;
 
@@ -249,6 +255,7 @@ function update(deltaTime) {
     droplet.velocityY += 180 * deltaTime;
     return droplet.age < droplet.lifetime;
   });
+  updateHud();
 }
 
 function drawRadialGlow(width, height) {
@@ -1167,10 +1174,39 @@ function selectAdjacentVessel(direction) {
   state.selectedVesselIndex = unlockedVessels[nextPosition];
 }
 
-function updateStabilityDisplay() {
-  stabilityValue.textContent = `${state.stability}%`;
-  stabilityMeter.value = state.stability;
-  stabilityMeter.textContent = `${state.stability}%`;
+function updateHud() {
+  const chamber = String(state.currentLevel.id).padStart(2, "0");
+  const score = String(state.score).padStart(3, "0");
+  const secondsRemaining = Math.ceil(
+    Math.max(0, state.currentLevel.durationSeconds - state.gameplayElapsedSeconds)
+  );
+  const time = `${String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}:${String(
+    secondsRemaining % 60
+  ).padStart(2, "0")}`;
+  const stability = `${state.stability}%`;
+
+  if (chamberMetric.textContent !== chamber) {
+    chamberMetric.textContent = chamber;
+  }
+  if (scoreMetric.textContent !== score) {
+    scoreMetric.textContent = score;
+  }
+  if (tideMetric.textContent !== state.tideMode) {
+    tideMetric.textContent = state.tideMode;
+  }
+  if (timeMetric.textContent !== time) {
+    timeMetric.textContent = time;
+  }
+  if (stabilityValue.textContent !== stability) {
+    stabilityValue.textContent = stability;
+  }
+  if (stabilityMeter.value !== state.stability) {
+    stabilityMeter.value = state.stability;
+    stabilityMeter.textContent = stability;
+  }
+
+  tideMetric.classList.toggle("tide-flood", state.tideMode === "FLOOD");
+  tideMetric.classList.toggle("tide-ebb", state.tideMode === "EBB");
   stabilityMeterWrap.classList.toggle("is-critical", state.stability <= 35);
 }
 
@@ -1192,7 +1228,7 @@ function restartGame() {
 
   state.deltaTime = 0;
   state.elapsedTime = 0;
-  state.shadowElapsedSeconds = 0;
+  state.gameplayElapsedSeconds = 0;
   state.lastFrameTime = null;
   state.selectedVesselIndex = 1;
   state.score = 0;
@@ -1210,9 +1246,7 @@ function restartGame() {
   state.lockFeedbackIsSuccess = false;
   state.lockFeedbackUntil = 0;
 
-  scoreMetric.textContent = "000";
-  tideMetric.textContent = state.tideMode;
-  updateStabilityDisplay();
+  updateHud();
   canvas.focus({ preventScroll: true });
 }
 
@@ -1233,7 +1267,6 @@ function lockSelectedVessel() {
     state.lockedVessels[index] = true;
     state.vesselFillLevels[index] = TARGET_FILL_LEVEL;
     state.score += LOCK_SCORE;
-    scoreMetric.textContent = String(state.score).padStart(3, "0");
 
     const remainingVessels = getUnlockedVesselIndices();
     if (remainingVessels.length > 0) {
@@ -1254,7 +1287,6 @@ function lockSelectedVessel() {
   } else {
     state.lockFeedback = `OUT OF SYNC - ${(difference * 100).toFixed(1)}% OFF TARGET`;
     state.stability = Math.max(0, state.stability - 12);
-    updateStabilityDisplay();
     spawnPulseRings(
       canvas.width * VESSEL_POSITIONS[index],
       getVesselTargetY(canvas.height),
@@ -1264,6 +1296,7 @@ function lockSelectedVessel() {
 
   state.lockFeedbackIsSuccess = isSynchronized;
   state.lockFeedbackUntil = state.elapsedTime + 1.8;
+  updateHud();
   if (state.stability === 0) {
     triggerGameOver();
   }
@@ -1452,6 +1485,7 @@ canvas.addEventListener("pointerleave", () => {
 });
 
 introModal.showModal();
+updateHud();
 restartButton.addEventListener("click", restartGame);
 gameOverRestartButton.addEventListener("click", restartGame);
 gameOverModal.addEventListener("cancel", (event) => event.preventDefault());

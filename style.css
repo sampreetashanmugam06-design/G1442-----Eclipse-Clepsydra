@@ -157,6 +157,18 @@ body {
   line-height: 1.1;
 }
 
+#tide-value {
+  transition: color 160ms ease;
+}
+
+#tide-value.tide-flood {
+  color: var(--color-cyan);
+}
+
+#tide-value.tide-ebb {
+  color: var(--color-gold);
+}
+
 .stability-meter-wrap {
   display: grid;
   flex: 0 0 7rem;
@@ -202,12 +214,23 @@ body {
   background: linear-gradient(90deg, var(--color-cyan), var(--color-gold));
 }
 
+.stability-track::-webkit-meter-suboptimum-value,
+.stability-track::-webkit-meter-even-less-good-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-cyan), var(--color-gold));
+}
+
 .stability-track::-moz-meter-bar {
   border-radius: 999px;
   background: linear-gradient(90deg, var(--color-cyan), var(--color-gold));
 }
 
 .stability-meter-wrap.is-critical .stability-track::-webkit-meter-optimum-value,
+.stability-meter-wrap.is-critical .stability-track::-webkit-meter-suboptimum-value,
+.stability-meter-wrap.is-critical .stability-track::-webkit-meter-even-less-good-value {
+  background: var(--color-coral);
+}
+
 .stability-meter-wrap.is-critical .stability-track::-moz-meter-bar {
   background: var(--color-coral);
 }

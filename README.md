@@ -16,6 +16,7 @@ Open `index.html` in a modern web browser to view the game canvas.
 - After the Quiet Balcony's 19-second shadow delay, the eclipse sweeps back and forth every 24 seconds. Gates inside the umbra flow at 0.34x speed.
 - Gate adjustments, successful locks, and tide reversals emit droplets with gravity and drag, plus expanding lock or tide pulse rings.
 - Level 1 displays a bottom tutorial banner with the selection, gate, and lock controls.
+- The live HUD shows chamber, zero-padded score, color-coded tide, a level countdown in MM:SS, and sync stability.
 
 ## Project structure
 
