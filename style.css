@@ -412,8 +412,7 @@ body {
   outline-offset: 3px;
 }
 
-#intro-modal,
-#game-over-modal {
+#overlay-modal {
   width: min(30rem, calc(100% - 2rem));
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
@@ -426,10 +425,17 @@ body {
   backdrop-filter: blur(18px) saturate(140%);
 }
 
-#intro-modal::backdrop,
-#game-over-modal::backdrop {
+#overlay-modal::backdrop {
   background: rgb(5 8 15 / 68%);
   backdrop-filter: blur(8px) saturate(75%);
+}
+
+#overlay-modal[data-state="gameOver"] {
+  border-color: rgb(255 113 130 / 54%);
+}
+
+#overlay-modal[data-state="gameOver"] .eyebrow {
+  color: var(--color-coral);
 }
 
 .modal-content {
@@ -522,8 +528,7 @@ body {
 }
 
 @media (max-width: 560px) {
-  #intro-modal,
-  #game-over-modal {
+  #overlay-modal {
     width: calc(100% - 1rem);
     max-height: calc(100vh - 1rem);
     border-radius: 0.65rem;

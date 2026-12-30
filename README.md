@@ -17,6 +17,7 @@ Open `index.html` in a modern web browser to view the game canvas.
 - Gate adjustments, successful locks, and tide reversals emit droplets with gravity and drag, plus expanding lock or tide pulse rings.
 - Level 1 displays a bottom tutorial banner with the selection, gate, and lock controls.
 - The live HUD shows chamber, zero-padded score, color-coded tide, a level countdown in MM:SS, and sync stability.
+- Start, level-complete, win, and game-over overlays share accessible titles and descriptions; Enter or Space activates the primary action.
 
 ## Project structure
 

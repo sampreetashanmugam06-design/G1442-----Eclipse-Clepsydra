@@ -10,10 +10,21 @@ if (!context) {
   throw new Error("A 2D canvas context could not be initialized.");
 }
 
-const introModal = document.querySelector("#intro-modal");
-const gameOverModal = document.querySelector("#game-over-modal");
-if (!(gameOverModal instanceof HTMLDialogElement)) {
-  throw new Error("The game-over dialog could not be found.");
+const overlayDialog = document.querySelector("#overlay-modal");
+if (!(overlayDialog instanceof HTMLDialogElement)) {
+  throw new Error("The overlay dialog could not be found.");
+}
+const overlayEyebrow = document.querySelector("#overlay-eyebrow");
+const overlayTitle = document.querySelector("#overlay-title");
+const overlayDescription = document.querySelector("#overlay-description");
+const overlayAction = document.querySelector("#overlay-action");
+if (
+  !(overlayEyebrow instanceof HTMLElement) ||
+  !(overlayTitle instanceof HTMLElement) ||
+  !(overlayDescription instanceof HTMLElement) ||
+  !(overlayAction instanceof HTMLButtonElement)
+) {
+  throw new Error("The overlay content could not be found.");
 }
 const tideMetric = document.querySelector("#tide-value");
 if (!(tideMetric instanceof HTMLElement)) {
@@ -46,10 +57,6 @@ if (!(stabilityMeterWrap instanceof HTMLElement)) {
 const restartButton = document.querySelector("#restart-button");
 if (!(restartButton instanceof HTMLButtonElement)) {
   throw new Error("The restart button could not be found.");
-}
-const gameOverRestartButton = document.querySelector("#game-over-restart");
-if (!(gameOverRestartButton instanceof HTMLButtonElement)) {
-  throw new Error("The game-over restart button could not be found.");
 }
 const tutorialBanner = document.querySelector("#level1-tutorial");
 if (!(tutorialBanner instanceof HTMLElement)) {
@@ -92,9 +99,36 @@ const LEVEL_CONFIGS = [
     tideSpeed: "fast",
   },
 ];
-const VESSEL_POSITIONS = [0.28, 0.5, 0.72];
+const VESSEL_POSITIONS = [0.28, 0.5, 0.72, 0.88];
+const OVERLAY_CONTENT = {
+  start: {
+    eyebrow: "Observatory log · Entry 001",
+    title: "A quiet beginning",
+    description: "The instruments are still. The sky waits beyond the glass.",
+    action: "Enter the observatory",
+  },
+  levelComplete: {
+    eyebrow: "Chamber 01 · Synchronized",
+    title: "The Quiet Balcony is aligned",
+    description: "Every vessel is locked. The Eclipse Dome is ready.",
+    action: "Continue to the Eclipse Dome",
+  },
+  win: {
+    eyebrow: "Observatory log · Final entry",
+    title: "The eclipse is in balance",
+    description: "Both chambers are synchronized. The watch is complete.",
+    action: "Begin another watch",
+  },
+  gameOver: {
+    eyebrow: "Observatory log · Watch concluded",
+    title: "The instruments fall silent",
+    description: "Sync stability has reached 0%. Restart the watch to try again.",
+    action: "Restart the watch",
+  },
+};
 const state = {
   currentLevel: LEVEL_CONFIGS[0],
+  overlayState: "start",
   deltaTime: 0,
   elapsedTime: 0,
   gameplayElapsedSeconds: 0,
@@ -179,14 +213,11 @@ function update(deltaTime) {
     return pulse.age < pulse.lifetime;
   });
 
-  if (state.gameOver) {
+  if (state.overlayState !== null || state.gameOver) {
     return;
   }
 
-  if (!introModal.open) {
-    state.gameplayElapsedSeconds += deltaTime;
-  }
-
+  state.gameplayElapsedSeconds += deltaTime;
   state.elapsedTime += deltaTime;
   state.tideElapsedSeconds += deltaTime;
 
@@ -201,22 +232,20 @@ function update(deltaTime) {
 
   if (tideMode !== state.tideMode) {
     state.tideMode = tideMode;
-    if (!introModal.open) {
-      const pulseY = canvas.height * 0.62;
+    const pulseY = canvas.height * 0.62;
 
-      spawnPulseRings(
-        canvas.width / 2,
-        pulseY,
-        tideMode === "FLOOD" ? colors.cyan : colors.gold,
-        {
-          count: 2,
-          maxRadius: canvas.width * 0.42,
-          lifetime: 1.25,
-          stagger: 0.25,
-        }
-      );
-      spawnWaterDroplets(canvas.width / 2, pulseY, 14);
-    }
+    spawnPulseRings(
+      canvas.width / 2,
+      pulseY,
+      tideMode === "FLOOD" ? colors.cyan : colors.gold,
+      {
+        count: 2,
+        maxRadius: canvas.width * 0.42,
+        lifetime: 1.25,
+        stagger: 0.25,
+      }
+    );
+    spawnWaterDroplets(canvas.width / 2, pulseY, 14);
   }
 
   const direction = tideMode === "FLOOD" ? 1 : -1;
@@ -896,7 +925,7 @@ function drawGlassVessels(width, height, deckY) {
   const pedestalTopY = deckY - height * 0.13;
   const vesselBottomY = pedestalTopY + 10;
 
-  VESSEL_POSITIONS.forEach((position, index) => {
+  VESSEL_POSITIONS.slice(0, state.currentLevel.vesselCount).forEach((position, index) => {
     const locked = state.lockedVessels[index];
 
     drawGlassVessel(
@@ -1216,16 +1245,60 @@ function triggerGameOver() {
   }
 
   state.gameOver = true;
-  if (!gameOverModal.open) {
-    gameOverModal.showModal();
+  setOverlayState("gameOver");
+}
+
+function setOverlayState(overlayState) {
+  const content = OVERLAY_CONTENT[overlayState];
+  if (!content) {
+    throw new Error(`Unknown overlay state: ${overlayState}`);
+  }
+
+  state.overlayState = overlayState;
+  overlayDialog.dataset.state = overlayState;
+  overlayEyebrow.textContent = content.eyebrow;
+  overlayTitle.textContent = content.title;
+  overlayDescription.textContent = content.description;
+  overlayAction.textContent = content.action;
+  overlayDialog.setAttribute("aria-modal", "true");
+  overlayDialog.setAttribute("aria-labelledby", overlayTitle.id);
+  overlayDialog.setAttribute("aria-describedby", overlayDescription.id);
+
+  if (!overlayDialog.open) {
+    overlayDialog.showModal();
+  }
+
+  overlayAction.focus();
+}
+
+function closeOverlay() {
+  state.overlayState = null;
+  if (overlayDialog.open) {
+    overlayDialog.close();
+  }
+}
+
+function handleOverlayAction() {
+  switch (state.overlayState) {
+    case "start":
+      closeOverlay();
+      canvas.focus({ preventScroll: true });
+      break;
+    case "levelComplete":
+      advanceLevel();
+      break;
+    case "win":
+    case "gameOver":
+      restartGame();
+      break;
+    default:
+      return;
   }
 }
 
 function restartGame() {
-  if (gameOverModal.open) {
-    gameOverModal.close();
-  }
-
+  closeOverlay();
+  state.currentLevel = LEVEL_CONFIGS[0];
   state.deltaTime = 0;
   state.elapsedTime = 0;
   state.gameplayElapsedSeconds = 0;
@@ -1250,6 +1323,37 @@ function restartGame() {
   canvas.focus({ preventScroll: true });
 }
 
+function advanceLevel() {
+  const nextLevelIndex = LEVEL_CONFIGS.indexOf(state.currentLevel) + 1;
+  const nextLevel = LEVEL_CONFIGS[nextLevelIndex];
+
+  if (!nextLevel) {
+    setOverlayState("win");
+    return;
+  }
+
+  state.currentLevel = nextLevel;
+  state.elapsedTime = 0;
+  state.gameplayElapsedSeconds = 0;
+  state.lastFrameTime = null;
+  state.selectedVesselIndex = Math.min(1, nextLevel.vesselCount - 1);
+  state.tideElapsedSeconds = 0;
+  state.tideLevel = 0;
+  state.tideMode = "FLOOD";
+  state.valveOpenings = VESSEL_POSITIONS.map(() => 50);
+  state.vesselFillLevels = VESSEL_POSITIONS.map(() => TARGET_FILL_LEVEL);
+  state.lockedVessels = VESSEL_POSITIONS.map(() => false);
+  state.droplets = [];
+  state.pulseRings = [];
+  state.lockFeedback = "";
+  state.lockFeedbackIsSuccess = false;
+  state.lockFeedbackUntil = 0;
+
+  closeOverlay();
+  updateHud();
+  canvas.focus({ preventScroll: true });
+}
+
 function lockSelectedVessel() {
   const index = state.selectedVesselIndex;
   if (
@@ -1262,6 +1366,7 @@ function lockSelectedVessel() {
 
   const difference = Math.abs(state.vesselFillLevels[index] - TARGET_FILL_LEVEL);
   const isSynchronized = difference <= LOCK_TOLERANCE;
+  let completionOverlay = null;
 
   if (isSynchronized) {
     state.lockedVessels[index] = true;
@@ -1272,6 +1377,9 @@ function lockSelectedVessel() {
     if (remainingVessels.length > 0) {
       state.selectedVesselIndex =
         remainingVessels.find((vesselIndex) => vesselIndex > index) ?? remainingVessels[0];
+    } else {
+      const isFinalLevel = LEVEL_CONFIGS.indexOf(state.currentLevel) === LEVEL_CONFIGS.length - 1;
+      completionOverlay = isFinalLevel ? "win" : "levelComplete";
     }
 
     const targetX = canvas.width * VESSEL_POSITIONS[index];
@@ -1299,6 +1407,8 @@ function lockSelectedVessel() {
   updateHud();
   if (state.stability === 0) {
     triggerGameOver();
+  } else if (completionOverlay) {
+    setOverlayState(completionOverlay);
   }
   return isSynchronized;
 }
@@ -1396,7 +1506,7 @@ function updateCanvasCursor(event) {
 function drawPedestals(width, height, deckY) {
   const pedestalWidth = width * 0.105;
 
-  VESSEL_POSITIONS.forEach((position, index) => {
+  VESSEL_POSITIONS.slice(0, state.currentLevel.vesselCount).forEach((position, index) => {
     const centerX = width * position;
     const active = index === state.selectedVesselIndex;
     const locked = state.lockedVessels[index];
@@ -1484,9 +1594,19 @@ canvas.addEventListener("pointerleave", () => {
   canvas.style.cursor = "default";
 });
 
-introModal.showModal();
+setOverlayState("start");
 updateHud();
 restartButton.addEventListener("click", restartGame);
-gameOverRestartButton.addEventListener("click", restartGame);
-gameOverModal.addEventListener("cancel", (event) => event.preventDefault());
+overlayAction.addEventListener("click", handleOverlayAction);
+overlayDialog.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") {
+    return;
+  }
+
+  event.preventDefault();
+  if (!event.repeat) {
+    overlayAction.click();
+  }
+});
+overlayDialog.addEventListener("cancel", (event) => event.preventDefault());
 requestAnimationFrame(gameLoop);

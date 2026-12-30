@@ -101,27 +101,24 @@
       </footer>
     </div>
 
-    <dialog id="intro-modal" aria-labelledby="intro-title" aria-describedby="intro-description">
+    <dialog
+      id="overlay-modal"
+      aria-modal="true"
+      aria-labelledby="overlay-title"
+      aria-describedby="overlay-description"
+    >
       <div class="modal-content">
-        <p class="eyebrow">Observatory log · Entry 001</p>
-        <h2 id="intro-title">A quiet beginning</h2>
-        <p id="intro-description">
+        <p class="eyebrow" id="overlay-eyebrow">Observatory log · Entry 001</p>
+        <h2 id="overlay-title">A quiet beginning</h2>
+        <p id="overlay-description">
           The instruments are still. The sky waits beyond the glass.
         </p>
-        <form method="dialog">
-          <button class="modal-button">Enter the observatory</button>
-        </form>
-      </div>
-    </dialog>
-
-    <dialog id="game-over-modal" aria-labelledby="game-over-title" aria-describedby="game-over-description">
-      <div class="modal-content">
-        <p class="eyebrow">Observatory log · Watch concluded</p>
-        <h2 id="game-over-title">The instruments fall silent</h2>
-        <p id="game-over-description">
-          Sync stability has reached 0%. Restart the watch to try again.
-        </p>
-        <button class="modal-button" id="game-over-restart" type="button">Restart the watch</button>
+        <button
+          class="modal-button"
+          id="overlay-action"
+          type="button"
+          aria-keyshortcuts="Enter Space"
+        >Enter the observatory</button>
       </div>
     </dialog>
   </body>
