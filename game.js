@@ -13,6 +13,22 @@ if (!context) {
 const introModal = document.querySelector("#intro-modal");
 const palette = getComputedStyle(document.documentElement);
 const MAX_DELTA_TIME_SECONDS = 0.05;
+const LEVEL_CONFIGS = [
+  {
+    id: 1,
+    name: "THE QUIET BALCONY",
+    vesselCount: 3,
+    durationSeconds: 105,
+    shadowDelaySeconds: 19,
+  },
+  {
+    id: 2,
+    name: "THE ECLIPSE DOME",
+    vesselCount: 4,
+    durationSeconds: 92,
+    tideSpeed: "fast",
+  },
+];
 const state = {
   deltaTime: 0,
   elapsedTime: 0,
