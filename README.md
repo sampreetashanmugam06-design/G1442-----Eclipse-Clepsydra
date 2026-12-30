@@ -1,28 +1,45 @@
 # Eclipse Clepsydra
 
-A 2D game project initialized with a lightweight HTML, CSS, and JavaScript
-structure.
+Eclipse Clepsydra is a browser-based 2D timing game set in an observatory. Tune the gates on glass clepsydra vessels as the tide reverses, then lock each vessel when its water reaches the target. Complete both chambers to bring the eclipse into balance.
 
-## Getting started
+## Goal and chamber objectives
 
-Open `index.html` in a modern web browser to view the game canvas.
+Bring each vessel's water level to the gold target line, then lock it. The target is 44%; a lock succeeds within 5.5 percentage points of that target (38.5% to 49.5%). Each successful lock freezes the water in gold and awards 100 points.
+
+| Chamber | Vessels | Chamber clock | Challenge |
+| --- | ---: | ---: | --- |
+| The Quiet Balcony | 3 | 1:45 | Learn to manage the reversing tide and the moving eclipse shadow. |
+| The Eclipse Dome | 4 | 1:32 | Synchronize an additional vessel while the tide flows faster. |
+
+Water rises during FLOOD and falls during EBB. A vessel's gate opening controls its flow rate; the on-canvas minus/plus buttons or the keyboard adjust the selected gate. After a 19-second delay, the eclipse shadow sweeps across the chamber every 24 seconds. Gates in its umbra flow at 0.34x speed.
+
+A mistimed lock costs 12 sync stability. The watch ends when stability reaches 0%; restart to try again. Lock all vessels in the first chamber to continue to the second, then synchronize the second chamber to win. The HUD displays the current chamber, score, tide, chamber clock, and sync stability.
 
 ## Controls
 
-- Select an unlocked vessel by clicking it or using Left/Right, A/D, or Tab. Tab and Shift+Tab can leave the canvas at the ends of the vessel sequence.
-- Adjust its gate with W/S or Up/Down.
-- Press R to restart the watch from Level 1 at any time.
-- Press Space or Enter to lock the vessel when its fill is within 5.5 percentage points of the target. A successful lock freezes the liquid in gold and awards 100 points.
-- A mistimed lock costs 12 stability points and creates coral pulses. The watch ends at 0% stability; restart to begin again.
-- After the Quiet Balcony's 19-second shadow delay, the eclipse sweeps back and forth every 24 seconds. Gates inside the umbra flow at 0.34x speed.
-- Gate adjustments, successful locks, and tide reversals emit droplets with gravity and drag, plus expanding lock or tide pulse rings.
-- Level 1 displays a bottom tutorial banner with the selection, gate, and lock controls.
-- The live HUD shows chamber, zero-padded score, color-coded tide, a level countdown in MM:SS, and sync stability.
-- Start, level-complete, win, and game-over overlays share accessible titles and descriptions; Enter or Space activates the primary action.
-- The game respects the system reduced-motion preference by disabling decorative movement and particle effects while preserving tide and fill gameplay.
+| Action | Mouse | Keyboard |
+| --- | --- | --- |
+| Select an unlocked vessel | Click its vessel | Left/Right Arrow or A/D; Tab and Shift+Tab also move through vessels |
+| Adjust the selected gate | Click its minus/plus control | W/S or Up/Down Arrow (10 percentage points per press) |
+| Lock the selected vessel | — | Space or Enter |
+| Restart from the first chamber | Click **Restart** | R |
 
-## Project structure
+Tab and Shift+Tab move focus out of the canvas when the last or first unlocked vessel is selected, respectively. Arrow keys and A/D continue to cycle through unlocked vessels. The game supports the system's reduced-motion preference.
 
-- `index.html` — page structure and game canvas
-- `style.css` — page and canvas presentation
-- `game.js` — canvas initialization and rendering
+## Run locally
+
+No install, build, or dependencies are required. Open `index.html` in a modern browser.
+
+Alternatively, serve the project folder locally with Python:
+
+```powershell
+python -m http.server 8000
+```
+
+Then visit <http://localhost:8000>.
+
+## Project files
+
+- `index.html` — semantic page structure, game canvas, HUD, and accessible overlays
+- `style.css` — responsive layout, observatory palette, and focus styling
+- `game.js` — game state, simulation, rendering, controls, and progression
