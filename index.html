@@ -9,19 +9,62 @@
     <script src="game.js" defer></script>
   </head>
   <body>
-    <main class="game-shell">
-      <header class="game-heading">
-        <p class="eyebrow">A 2D game</p>
-        <h1>Eclipse Clepsydra</h1>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="index.html" aria-label="Eclipse Clepsydra home">
+          <span class="brand-mark" aria-hidden="true">EC</span>
+          <span class="brand-copy">
+            <span class="brand-name">Eclipse Clepsydra</span>
+            <span class="brand-subtitle">A study in time and shadow</span>
+          </span>
+        </a>
+        <p class="location-indicator">
+          <span class="status-dot" aria-hidden="true"></span>
+          Observatory <span class="location-number">01</span>
+        </p>
       </header>
-      <canvas
-        id="game-canvas"
-        width="960"
-        height="540"
-        aria-label="Eclipse Clepsydra game area"
-      >
-        Your browser does not support the HTML canvas.
-      </canvas>
-    </main>
+
+      <main class="game-main">
+        <section class="observatory-view" aria-label="Observatory view">
+          <div class="canvas-frame">
+            <canvas
+              id="game-canvas"
+              width="960"
+              height="540"
+              aria-label="Eclipse Clepsydra game area"
+            >
+              Your browser does not support the HTML canvas.
+            </canvas>
+            <span class="frame-label" aria-hidden="true">Live view</span>
+          </div>
+          <div class="room-caption">
+            <div>
+              <p class="eyebrow">Current location</p>
+              <h1 id="room-title">The Observatory</h1>
+              <p class="room-description">Where the long watch begins.</p>
+            </div>
+            <p class="room-coordinate">SECTOR <span>01 / 07</span></p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer-bar">
+        <p><span class="footer-key">ECLIPSE CLEPSYDRA</span> <span class="footer-divider">/</span> FIELD NOTES</p>
+        <p class="footer-status">THE WATCH IS QUIET</p>
+      </footer>
+    </div>
+
+    <dialog id="intro-modal" aria-labelledby="intro-title" aria-describedby="intro-description">
+      <div class="modal-content">
+        <p class="eyebrow">Observatory log · Entry 001</p>
+        <h2 id="intro-title">A quiet beginning</h2>
+        <p id="intro-description">
+          The instruments are still. The sky waits beyond the glass.
+        </p>
+        <form method="dialog">
+          <button class="modal-button">Enter the observatory</button>
+        </form>
+      </div>
+    </dialog>
   </body>
 </html>

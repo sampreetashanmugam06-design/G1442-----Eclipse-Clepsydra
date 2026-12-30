@@ -2,6 +2,7 @@
 
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
+const introModal = document.querySelector("#intro-modal");
 
 function draw() {
   const { width, height } = canvas;
@@ -17,4 +18,5 @@ function draw() {
   context.fillText("Your adventure begins soon", width / 2, height / 2);
 }
 
+introModal.showModal();
 draw();
