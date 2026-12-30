@@ -56,7 +56,7 @@
               100%
             </meter>
           </div>
-          <button class="restart-button" id="restart-button" type="button">
+          <button class="restart-button" id="restart-button" type="button" aria-keyshortcuts="R">
             <svg aria-hidden="true" viewBox="0 0 20 20">
               <path d="M16.5 6.5V3m0 3.5H13M16.3 6a7 7 0 1 0 1.2 6.5" />
             </svg>
@@ -73,15 +73,15 @@
               width="1100"
               height="620"
               tabindex="0"
-              aria-label="Game scene. Select unlocked vessels by clicking or using the arrow keys, A/D, or Tab. Adjust the selected gate with W/S or Up/Down. Lock a vessel when it is within 5.5 percent of its target using Space or Enter. Mistimed locks cost 12 percent stability; the watch ends at zero."
-              aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown A D W S Tab Space Enter"
+              aria-label="Game scene. Select unlocked vessels by clicking or using the arrow keys, A/D, or Tab. Adjust the selected gate with W/S or Up/Down. Lock a vessel when it is within 5.5 percent of its target using Space or Enter. Press R to restart the watch. Mistimed locks cost 12 percent stability; the watch ends at zero."
+              aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown A D W S Tab Space Enter R"
             >
               Your browser does not support the HTML canvas.
             </canvas>
             <span class="frame-label" aria-hidden="true">Live view</span>
             <aside class="tutorial-banner" id="level1-tutorial" aria-label="Level 1 controls">
               <strong>FIRST WATCH</strong>
-              <span>Select: Arrows/A/D/Tab | Adjust: W/S or Up/Down | Lock: Space/Enter at the gold line</span>
+              <span>Select: Arrows/A/D/Tab | Adjust: W/S or Up/Down | Lock: Space/Enter at the gold line | Restart: R</span>
             </aside>
           </div>
           <div class="room-caption">
@@ -106,6 +106,7 @@
       aria-modal="true"
       aria-labelledby="overlay-title"
       aria-describedby="overlay-description"
+      aria-keyshortcuts="Enter Space R"
     >
       <div class="modal-content">
         <p class="eyebrow" id="overlay-eyebrow">Observatory log · Entry 001</p>

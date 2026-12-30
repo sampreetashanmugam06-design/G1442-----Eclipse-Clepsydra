@@ -1495,6 +1495,31 @@ function handleCanvasKeyDown(event) {
   selectAdjacentVessel(direction);
 }
 
+function handleRestartShortcut(event) {
+  if (
+    event.key.toLowerCase() !== "r" ||
+    event.repeat ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey
+  ) {
+    return;
+  }
+
+  const target = event.target;
+  if (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    (target instanceof HTMLElement && target.isContentEditable)
+  ) {
+    return;
+  }
+
+  event.preventDefault();
+  restartGame();
+}
+
 function updateCanvasCursor(event) {
   const point = getCanvasPoint(event);
   const overValveControl = getValveControlHit(point.x, point.y);
@@ -1593,6 +1618,7 @@ canvas.addEventListener("pointermove", updateCanvasCursor);
 canvas.addEventListener("pointerleave", () => {
   canvas.style.cursor = "default";
 });
+document.addEventListener("keydown", handleRestartShortcut);
 
 setOverlayState("start");
 updateHud();
