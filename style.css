@@ -11,6 +11,7 @@
   --color-stone: #344149;
   --color-stone-shadow: #202a30;
   --color-brass: #bc9652;
+  --color-coral: #ff7182;
   --color-border: rgb(223 186 113 / 24%);
   background: var(--color-dark);
   color: var(--color-ivory);
@@ -176,6 +177,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.stability-meter-wrap.is-critical .stability-heading span:last-child {
+  color: var(--color-coral);
+}
+
 .stability-track {
   display: block;
   width: 100%;
@@ -200,6 +205,11 @@ body {
 .stability-track::-moz-meter-bar {
   border-radius: 999px;
   background: linear-gradient(90deg, var(--color-cyan), var(--color-gold));
+}
+
+.stability-meter-wrap.is-critical .stability-track::-webkit-meter-optimum-value,
+.stability-meter-wrap.is-critical .stability-track::-moz-meter-bar {
+  background: var(--color-coral);
 }
 
 .restart-button {
@@ -347,7 +357,8 @@ body {
   outline-offset: 3px;
 }
 
-#intro-modal {
+#intro-modal,
+#game-over-modal {
   width: min(30rem, calc(100% - 2rem));
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
@@ -360,7 +371,8 @@ body {
   backdrop-filter: blur(18px) saturate(140%);
 }
 
-#intro-modal::backdrop {
+#intro-modal::backdrop,
+#game-over-modal::backdrop {
   background: rgb(5 8 15 / 68%);
   backdrop-filter: blur(8px) saturate(75%);
 }
@@ -455,7 +467,8 @@ body {
 }
 
 @media (max-width: 560px) {
-  #intro-modal {
+  #intro-modal,
+  #game-over-modal {
     width: calc(100% - 1rem);
     max-height: calc(100vh - 1rem);
     border-radius: 0.65rem;

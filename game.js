@@ -11,6 +11,10 @@ if (!context) {
 }
 
 const introModal = document.querySelector("#intro-modal");
+const gameOverModal = document.querySelector("#game-over-modal");
+if (!(gameOverModal instanceof HTMLDialogElement)) {
+  throw new Error("The game-over dialog could not be found.");
+}
 const tideMetric = document.querySelector("#tide-value");
 if (!(tideMetric instanceof HTMLElement)) {
   throw new Error("The tide status indicator could not be found.");
@@ -18,6 +22,26 @@ if (!(tideMetric instanceof HTMLElement)) {
 const scoreMetric = document.querySelector("#score-value");
 if (!(scoreMetric instanceof HTMLElement)) {
   throw new Error("The score indicator could not be found.");
+}
+const stabilityValue = document.querySelector("#stability-value");
+if (!(stabilityValue instanceof HTMLElement)) {
+  throw new Error("The stability value could not be found.");
+}
+const stabilityMeter = document.querySelector("#stability-meter");
+if (!(stabilityMeter instanceof HTMLMeterElement)) {
+  throw new Error("The stability meter could not be found.");
+}
+const stabilityMeterWrap = document.querySelector("#stability-meter-wrap");
+if (!(stabilityMeterWrap instanceof HTMLElement)) {
+  throw new Error("The stability meter container could not be found.");
+}
+const restartButton = document.querySelector("#restart-button");
+if (!(restartButton instanceof HTMLButtonElement)) {
+  throw new Error("The restart button could not be found.");
+}
+const gameOverRestartButton = document.querySelector("#game-over-restart");
+if (!(gameOverRestartButton instanceof HTMLButtonElement)) {
+  throw new Error("The game-over restart button could not be found.");
 }
 
 const palette = getComputedStyle(document.documentElement);
@@ -27,6 +51,7 @@ const colors = {
   ivory: palette.getPropertyValue("--color-ivory").trim(),
   gold: palette.getPropertyValue("--color-gold").trim(),
   cyan: palette.getPropertyValue("--color-cyan").trim(),
+  coral: palette.getPropertyValue("--color-coral").trim(),
   stone: palette.getPropertyValue("--color-stone").trim(),
   stoneShadow: palette.getPropertyValue("--color-stone-shadow").trim(),
   brass: palette.getPropertyValue("--color-brass").trim(),
@@ -60,6 +85,8 @@ const state = {
   lastFrameTime: null,
   selectedVesselIndex: 1,
   score: 0,
+  stability: 100,
+  gameOver: false,
   tideElapsedSeconds: 0,
   tideLevel: 0,
   tideMode: "FLOOD",
@@ -67,6 +94,7 @@ const state = {
   vesselFillLevels: VESSEL_POSITIONS.map(() => TARGET_FILL_LEVEL),
   lockedVessels: VESSEL_POSITIONS.map(() => false),
   droplets: [],
+  missPulses: [],
   lockFeedback: "",
   lockFeedbackIsSuccess: false,
   lockFeedbackUntil: 0,
@@ -90,6 +118,15 @@ function createStarfield(count) {
 }
 
 function update(deltaTime) {
+  state.missPulses = state.missPulses.filter((pulse) => {
+    pulse.age += deltaTime;
+    return pulse.age < pulse.lifetime;
+  });
+
+  if (state.gameOver) {
+    return;
+  }
+
   state.elapsedTime += deltaTime;
   state.tideElapsedSeconds += deltaTime;
 
@@ -852,8 +889,26 @@ function spawnDropletBurst(index) {
   }
 }
 
+function spawnMissPulses(index) {
+  const vesselHeight = canvas.height * 0.15;
+  const vesselBottomY = canvas.height * 0.82 - canvas.height * 0.13 + 10;
+  const vesselTopY = vesselBottomY - vesselHeight;
+  const x = canvas.width * VESSEL_POSITIONS[index];
+  const y = vesselTopY + vesselHeight * (1 - TARGET_FILL_LEVEL);
+
+  for (let pulse = 0; pulse < 3; pulse += 1) {
+    state.missPulses.push({
+      age: -pulse * 0.14,
+      lifetime: 0.72,
+      x,
+      y,
+    });
+  }
+}
+
 function adjustValve(index, change) {
   if (
+    state.gameOver ||
     index < 0 ||
     index >= state.currentLevel.vesselCount ||
     state.lockedVessels[index]
@@ -896,6 +951,30 @@ function drawDroplets() {
       droplet.y - droplet.radius * 1.5
     );
     context.fill();
+  }
+
+  context.restore();
+}
+
+function drawMissPulses() {
+  context.save();
+  context.strokeStyle = colors.coral;
+  context.shadowColor = colors.coral;
+  context.shadowBlur = 14;
+
+  for (const pulse of state.missPulses) {
+    if (pulse.age < 0) {
+      continue;
+    }
+
+    const progress = pulse.age / pulse.lifetime;
+    const radius = 12 + progress * 42;
+
+    context.globalAlpha = (1 - progress) * 0.9;
+    context.lineWidth = 1.5 + (1 - progress) * 2;
+    context.beginPath();
+    context.ellipse(pulse.x, pulse.y, radius * 0.72, radius, 0, 0, Math.PI * 2);
+    context.stroke();
   }
 
   context.restore();
@@ -950,9 +1029,61 @@ function selectAdjacentVessel(direction) {
   state.selectedVesselIndex = unlockedVessels[nextPosition];
 }
 
+function updateStabilityDisplay() {
+  stabilityValue.textContent = `${state.stability}%`;
+  stabilityMeter.value = state.stability;
+  stabilityMeter.textContent = `${state.stability}%`;
+  stabilityMeterWrap.classList.toggle("is-critical", state.stability <= 35);
+}
+
+function triggerGameOver() {
+  if (state.gameOver) {
+    return;
+  }
+
+  state.gameOver = true;
+  if (!gameOverModal.open) {
+    gameOverModal.showModal();
+  }
+}
+
+function restartGame() {
+  if (gameOverModal.open) {
+    gameOverModal.close();
+  }
+
+  state.deltaTime = 0;
+  state.elapsedTime = 0;
+  state.lastFrameTime = null;
+  state.selectedVesselIndex = 1;
+  state.score = 0;
+  state.stability = 100;
+  state.gameOver = false;
+  state.tideElapsedSeconds = 0;
+  state.tideLevel = 0;
+  state.tideMode = "FLOOD";
+  state.valveOpenings = VESSEL_POSITIONS.map(() => 50);
+  state.vesselFillLevels = VESSEL_POSITIONS.map(() => TARGET_FILL_LEVEL);
+  state.lockedVessels = VESSEL_POSITIONS.map(() => false);
+  state.droplets = [];
+  state.missPulses = [];
+  state.lockFeedback = "";
+  state.lockFeedbackIsSuccess = false;
+  state.lockFeedbackUntil = 0;
+
+  scoreMetric.textContent = "000";
+  tideMetric.textContent = state.tideMode;
+  updateStabilityDisplay();
+  canvas.focus({ preventScroll: true });
+}
+
 function lockSelectedVessel() {
   const index = state.selectedVesselIndex;
-  if (index >= state.currentLevel.vesselCount || state.lockedVessels[index]) {
+  if (
+    state.gameOver ||
+    index >= state.currentLevel.vesselCount ||
+    state.lockedVessels[index]
+  ) {
     return false;
   }
 
@@ -974,10 +1105,16 @@ function lockSelectedVessel() {
     state.lockFeedback = `VESSEL SYNCHRONIZED +${LOCK_SCORE}`;
   } else {
     state.lockFeedback = `OUT OF SYNC - ${(difference * 100).toFixed(1)}% OFF TARGET`;
+    state.stability = Math.max(0, state.stability - 12);
+    updateStabilityDisplay();
+    spawnMissPulses(index);
   }
 
   state.lockFeedbackIsSuccess = isSynchronized;
   state.lockFeedbackUntil = state.elapsedTime + 1.8;
+  if (state.stability === 0) {
+    triggerGameOver();
+  }
   return isSynchronized;
 }
 
@@ -1004,6 +1141,10 @@ function getVesselHitIndex(x, y) {
 }
 
 function handleCanvasClick(event) {
+  if (state.gameOver) {
+    return;
+  }
+
   const point = getCanvasPoint(event);
   const control = getValveControlHit(point.x, point.y);
 
@@ -1022,6 +1163,10 @@ function handleCanvasClick(event) {
 }
 
 function handleCanvasKeyDown(event) {
+  if (state.gameOver) {
+    return;
+  }
+
   const key = event.key.toLowerCase();
   let direction = 0;
 
@@ -1117,6 +1262,7 @@ function render() {
   drawGlassVessels(width, height, deckY);
   drawValveControls(width, height);
   drawDroplets();
+  drawMissPulses();
   drawLockFeedback(width, height);
 
   context.fillStyle = colors.ivory;
@@ -1149,4 +1295,7 @@ canvas.addEventListener("pointerleave", () => {
 });
 
 introModal.showModal();
+restartButton.addEventListener("click", restartGame);
+gameOverRestartButton.addEventListener("click", restartGame);
+gameOverModal.addEventListener("cancel", (event) => event.preventDefault());
 requestAnimationFrame(gameLoop);
