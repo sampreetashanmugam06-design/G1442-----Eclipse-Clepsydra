@@ -3,15 +3,16 @@
 const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
 const introModal = document.querySelector("#intro-modal");
+const palette = getComputedStyle(document.documentElement);
 
 function draw() {
   const { width, height } = canvas;
 
   context.clearRect(0, 0, width, height);
-  context.fillStyle = "#11182a";
+  context.fillStyle = palette.getPropertyValue("--color-dark-panel").trim();
   context.fillRect(0, 0, width, height);
 
-  context.fillStyle = "#c7d2fe";
+  context.fillStyle = palette.getPropertyValue("--color-ivory").trim();
   context.font = "24px Segoe UI, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";

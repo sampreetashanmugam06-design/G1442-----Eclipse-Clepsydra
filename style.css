@@ -1,22 +1,31 @@
 :root {
   color-scheme: dark;
   font-family: "Segoe UI", sans-serif;
-  background: #090d18;
-  color: #eef2ff;
+  --color-dark: #090d18;
+  --color-dark-panel: #11182a;
+  --color-dark-raised: #1a242d;
+  --color-ivory: #f1eddc;
+  --color-ivory-muted: #b9b8ad;
+  --color-gold: #dfba71;
+  --color-cyan: #75dce8;
+  --color-border: rgb(223 186 113 / 24%);
+  background: var(--color-dark);
+  color: var(--color-ivory);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 body {
   min-width: 320px;
-  min-width: 320px;
   min-height: 100vh;
   margin: 0;
   background:
-    radial-gradient(ellipse at 50% 100%, #1b2544 0, transparent 55%),
-    #090d18;
+    radial-gradient(ellipse at 50% 100%, var(--color-dark-raised) 0, transparent 55%),
+    var(--color-dark);
 }
 
 .app-shell {
@@ -39,7 +48,7 @@ body {
 
 .topbar {
   min-height: 4rem;
-  border-bottom: 1px solid #29334d;
+  border-bottom: 1px solid var(--color-border);
   padding-bottom: 1rem;
 }
 
@@ -56,9 +65,9 @@ body {
   width: 2.5rem;
   aspect-ratio: 1;
   place-items: center;
-  border: 1px solid #6d78a0;
+  border: 1px solid var(--color-gold);
   border-radius: 50%;
-  color: #d8def5;
+  color: var(--color-gold);
   font-size: 0.75rem;
   letter-spacing: 0.08em;
 }
@@ -78,7 +87,7 @@ body {
 .location-indicator,
 .room-coordinate,
 .footer-bar {
-  color: #aab6d6;
+  color: var(--color-ivory-muted);
   font-size: 0.7rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -100,12 +109,12 @@ body {
   width: 0.4rem;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #a5c8b6;
-  box-shadow: 0 0 0.6rem #a5c8b680;
+  background: var(--color-cyan);
+  box-shadow: 0 0 0.6rem rgb(117 220 232 / 50%);
 }
 
 .location-number {
-  color: #eef2ff;
+  color: var(--color-ivory);
 }
 
 .game-main {
@@ -120,9 +129,9 @@ body {
 .canvas-frame {
   position: relative;
   overflow: hidden;
-  border: 1px solid #394463;
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
-  background: #11182a;
+  background: var(--color-dark-panel);
   box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 35%);
 }
 
@@ -130,11 +139,11 @@ body {
   position: absolute;
   top: 1rem;
   left: 1rem;
-  border: 1px solid #536080;
+  border: 1px solid var(--color-cyan);
   border-radius: 999px;
   padding: 0.35rem 0.65rem;
-  background: rgb(9 13 24 / 72%);
-  color: #d8def5;
+  background: rgb(9 13 24 / 82%);
+  color: var(--color-cyan);
   font-size: 0.62rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -142,7 +151,7 @@ body {
 
 .eyebrow {
   margin: 0 0 0.45rem;
-  color: #aab6d6;
+  color: var(--color-gold);
   font-size: 0.65rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -162,7 +171,7 @@ body {
 
 .room-description {
   margin: 0.4rem 0 0;
-  color: #aab6d6;
+  color: var(--color-ivory-muted);
   font-size: 0.9rem;
 }
 
@@ -173,13 +182,13 @@ body {
 
 .room-coordinate span {
   margin-left: 0.4rem;
-  color: #eef2ff;
+  color: var(--color-gold);
 }
 
 .footer-bar {
   min-height: 2.5rem;
   gap: 1rem;
-  border-top: 1px solid #29334d;
+  border-top: 1px solid var(--color-border);
   padding-top: 1rem;
   font-size: 0.62rem;
 }
@@ -189,12 +198,12 @@ body {
 }
 
 .footer-key {
-  color: #eef2ff;
+  color: var(--color-ivory);
 }
 
 .footer-divider {
   margin-inline: 0.35rem;
-  color: #64708e;
+  color: var(--color-gold);
 }
 
 .footer-status {
@@ -209,16 +218,16 @@ body {
 
 #intro-modal {
   width: min(30rem, calc(100% - 2rem));
-  border: 1px solid #536080;
+  border: 1px solid var(--color-border);
   border-radius: 0.6rem;
   padding: 0;
-  background: #11182a;
-  color: #eef2ff;
+  background: var(--color-dark-panel);
+  color: var(--color-ivory);
   box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 55%);
 }
 
 #intro-modal::backdrop {
-  background: rgb(5 8 15 / 78%);
+  background: rgb(5 8 15 / 82%);
   backdrop-filter: blur(4px);
 }
 
@@ -234,17 +243,17 @@ body {
 
 .modal-content > p:not(.eyebrow) {
   margin: 0.75rem 0 1.75rem;
-  color: #aab6d6;
+  color: var(--color-ivory-muted);
   line-height: 1.6;
 }
 
 .modal-button {
   min-height: 2.75rem;
-  border: 1px solid #8794bd;
+  border: 1px solid var(--color-gold);
   border-radius: 0.3rem;
   padding: 0.65rem 1rem;
-  background: #222d49;
-  color: #eef2ff;
+  background: var(--color-dark-raised);
+  color: var(--color-ivory);
   cursor: pointer;
   font: inherit;
   transition: background-color 140ms ease, border-color 140ms ease;
@@ -252,13 +261,13 @@ body {
 
 .modal-button:hover,
 .modal-button:focus-visible {
-  border-color: #c7d2fe;
-  background: #2e3c60;
+  border-color: var(--color-cyan);
+  background: rgb(117 220 232 / 12%);
 }
 
 .modal-button:focus-visible,
 .brand:focus-visible {
-  outline: 2px solid #c7d2fe;
+  outline: 2px solid var(--color-cyan);
   outline-offset: 3px;
 }
 
