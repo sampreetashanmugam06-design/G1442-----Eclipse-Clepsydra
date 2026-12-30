@@ -18,10 +18,50 @@
             <span class="brand-subtitle">A study in time and shadow</span>
           </span>
         </a>
-        <p class="location-indicator">
-          <span class="status-dot" aria-hidden="true"></span>
-          Observatory <span class="location-number">01</span>
-        </p>
+        <div class="topbar-controls">
+          <dl class="metric-pills" aria-label="Game metrics">
+            <div class="metric-pill">
+              <dt>Chamber</dt>
+              <dd>01</dd>
+            </div>
+            <div class="metric-pill">
+              <dt>Score</dt>
+              <dd>000</dd>
+            </div>
+            <div class="metric-pill">
+              <dt>Tide</dt>
+              <dd>Rising</dd>
+            </div>
+            <div class="metric-pill">
+              <dt>Time</dt>
+              <dd>00:00</dd>
+            </div>
+          </dl>
+          <div class="stability-meter-wrap">
+            <div class="stability-heading">
+              <span id="stability-label">Stability</span>
+              <span>82%</span>
+            </div>
+            <meter
+              class="stability-track"
+              min="0"
+              max="100"
+              low="35"
+              high="70"
+              optimum="100"
+              value="82"
+              aria-labelledby="stability-label"
+            >
+              82%
+            </meter>
+          </div>
+          <button class="restart-button" type="button">
+            <svg aria-hidden="true" viewBox="0 0 20 20">
+              <path d="M16.5 6.5V3m0 3.5H13M16.3 6a7 7 0 1 0 1.2 6.5" />
+            </svg>
+            <span>Restart</span>
+          </button>
+        </div>
       </header>
 
       <main class="game-main">
