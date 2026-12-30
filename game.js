@@ -61,6 +61,9 @@ const STAR_COUNT = 95;
 const TARGET_FILL_LEVEL = 0.44;
 const LOCK_TOLERANCE = 0.055;
 const LOCK_SCORE = 100;
+const SHADOW_SWEEP_PERIOD_SECONDS = 24;
+const DEFAULT_SHADOW_DELAY_SECONDS = 19;
+const ECLIPSE_FLOW_MULTIPLIER = 0.34;
 const LEVEL_CONFIGS = [
   {
     id: 1,
@@ -82,6 +85,7 @@ const state = {
   currentLevel: LEVEL_CONFIGS[0],
   deltaTime: 0,
   elapsedTime: 0,
+  shadowElapsedSeconds: 0,
   lastFrameTime: null,
   selectedVesselIndex: 1,
   score: 0,
@@ -117,6 +121,46 @@ function createStarfield(count) {
   }));
 }
 
+function getEclipseShadow(width, height) {
+  const delay = state.currentLevel.shadowDelaySeconds ?? DEFAULT_SHADOW_DELAY_SECONDS;
+  if (state.shadowElapsedSeconds < delay) {
+    return null;
+  }
+
+  const sweepProgress =
+    ((state.shadowElapsedSeconds - delay) % SHADOW_SWEEP_PERIOD_SECONDS) /
+    SHADOW_SWEEP_PERIOD_SECONDS;
+
+  return {
+    centerX: width * (0.5 - 0.35 * Math.cos(sweepProgress * Math.PI * 2)),
+    centerY: height * 0.5,
+    umbraRadiusX: width * 0.11,
+    umbraRadiusY: height * 0.23,
+    penumbraRadiusX: width * 0.34,
+    penumbraRadiusY: height * 0.72,
+  };
+}
+
+function getVesselTargetY(height) {
+  const deckY = height * 0.82;
+  const pedestalTopY = deckY - height * 0.13;
+  const vesselHeight = height * 0.15;
+  const vesselTopY = pedestalTopY + 10 - vesselHeight;
+
+  return vesselTopY + vesselHeight * (1 - TARGET_FILL_LEVEL);
+}
+
+function isGateInUmbra(index, shadow, width, height) {
+  if (!shadow) {
+    return false;
+  }
+
+  const deltaX = (width * VESSEL_POSITIONS[index] - shadow.centerX) / shadow.umbraRadiusX;
+  const deltaY = (getVesselTargetY(height) - shadow.centerY) / shadow.umbraRadiusY;
+
+  return deltaX * deltaX + deltaY * deltaY <= 1;
+}
+
 function update(deltaTime) {
   state.missPulses = state.missPulses.filter((pulse) => {
     pulse.age += deltaTime;
@@ -125,6 +169,10 @@ function update(deltaTime) {
 
   if (state.gameOver) {
     return;
+  }
+
+  if (!introModal.open) {
+    state.shadowElapsedSeconds += deltaTime;
   }
 
   state.elapsedTime += deltaTime;
@@ -147,6 +195,7 @@ function update(deltaTime) {
   const direction = tideMode === "FLOOD" ? 1 : -1;
   const speedMultiplier = state.currentLevel.tideSpeed === "fast" ? 1.6 : 1;
   const unlockedCount = Math.min(state.currentLevel.vesselCount, VESSEL_POSITIONS.length);
+  const eclipseShadow = getEclipseShadow(canvas.width, canvas.height);
 
   for (let index = 0; index < unlockedCount; index += 1) {
     if (state.lockedVessels[index]) {
@@ -154,7 +203,16 @@ function update(deltaTime) {
     }
 
     const opening = state.valveOpenings[index] / 100;
-    const levelChange = direction * opening * 0.035 * speedMultiplier * deltaTime;
+    const shadowMultiplier = isGateInUmbra(
+      index,
+      eclipseShadow,
+      canvas.width,
+      canvas.height
+    )
+      ? ECLIPSE_FLOW_MULTIPLIER
+      : 1;
+    const levelChange =
+      direction * opening * 0.035 * speedMultiplier * shadowMultiplier * deltaTime;
 
     state.vesselFillLevels[index] = Math.max(
       0.08,
@@ -191,6 +249,61 @@ function drawRadialGlow(width, height) {
   context.globalAlpha = 0.22;
   context.fillStyle = glow;
   context.fillRect(0, 0, width, height);
+  context.restore();
+}
+
+function drawEclipseShadow(width, height) {
+  const shadow = getEclipseShadow(width, height);
+  if (!shadow) {
+    return;
+  }
+
+  context.save();
+  context.translate(shadow.centerX, shadow.centerY);
+  context.scale(1, shadow.penumbraRadiusY / shadow.penumbraRadiusX);
+
+  const gradient = context.createRadialGradient(
+    0,
+    0,
+    0,
+    0,
+    0,
+    shadow.penumbraRadiusX
+  );
+  const umbraStop = shadow.umbraRadiusX / shadow.penumbraRadiusX;
+  gradient.addColorStop(0, "rgba(5, 8, 15, 0.62)");
+  gradient.addColorStop(umbraStop, "rgba(5, 8, 15, 0.58)");
+  gradient.addColorStop(0.58, "rgba(5, 8, 15, 0.38)");
+  gradient.addColorStop(0.82, "rgba(9, 13, 24, 0.2)");
+  gradient.addColorStop(0.95, "rgba(117, 220, 232, 0.1)");
+  gradient.addColorStop(1, "rgba(117, 220, 232, 0)");
+
+  context.fillStyle = gradient;
+  context.fillRect(
+    -shadow.penumbraRadiusX,
+    -shadow.penumbraRadiusX,
+    shadow.penumbraRadiusX * 2,
+    shadow.penumbraRadiusX * 2
+  );
+  context.restore();
+
+  context.save();
+  context.globalAlpha = 0.38;
+  context.strokeStyle = colors.cyan;
+  context.lineWidth = 1.5;
+  context.shadowColor = colors.cyan;
+  context.shadowBlur = 14;
+  context.beginPath();
+  context.ellipse(
+    shadow.centerX,
+    shadow.centerY,
+    shadow.penumbraRadiusX * 0.94,
+    shadow.penumbraRadiusY * 0.94,
+    0,
+    0,
+    Math.PI * 2
+  );
+  context.stroke();
   context.restore();
 }
 
@@ -273,14 +386,16 @@ function drawAqueductPipes(width, height) {
   const arrowCount = 5;
   const arrowMargin = 24;
   const arrowTravel = pipeLength - arrowMargin * 2;
-  const unlockedOpenings = state.valveOpenings.slice(
-    0,
-    Math.min(state.currentLevel.vesselCount, VESSEL_POSITIONS.length)
-  );
+  const activeVessels = getUnlockedVesselIndices();
+  const eclipseShadow = getEclipseShadow(width, height);
   const averageOpening =
-    unlockedOpenings.reduce((total, opening) => total + opening, 0) /
-    Math.max(unlockedOpenings.length, 1) /
-    100;
+    activeVessels.reduce((total, index) => {
+      const shadowMultiplier = isGateInUmbra(index, eclipseShadow, width, height)
+        ? ECLIPSE_FLOW_MULTIPLIER
+        : 1;
+
+      return total + (state.valveOpenings[index] / 100) * shadowMultiplier;
+    }, 0) / Math.max(activeVessels.length, 1);
   const speedMultiplier = state.currentLevel.tideSpeed === "fast" ? 1.5 : 1;
   const flowSpeed = averageOpening * (80 + state.tideLevel * 80) * speedMultiplier;
   const tideDirection = state.tideMode === "FLOOD" ? 1 : -1;
@@ -890,11 +1005,8 @@ function spawnDropletBurst(index) {
 }
 
 function spawnMissPulses(index) {
-  const vesselHeight = canvas.height * 0.15;
-  const vesselBottomY = canvas.height * 0.82 - canvas.height * 0.13 + 10;
-  const vesselTopY = vesselBottomY - vesselHeight;
   const x = canvas.width * VESSEL_POSITIONS[index];
-  const y = vesselTopY + vesselHeight * (1 - TARGET_FILL_LEVEL);
+  const y = getVesselTargetY(canvas.height);
 
   for (let pulse = 0; pulse < 3; pulse += 1) {
     state.missPulses.push({
@@ -1054,6 +1166,7 @@ function restartGame() {
 
   state.deltaTime = 0;
   state.elapsedTime = 0;
+  state.shadowElapsedSeconds = 0;
   state.lastFrameTime = null;
   state.selectedVesselIndex = 1;
   state.score = 0;
@@ -1261,6 +1374,7 @@ function render() {
   drawPedestals(width, height, deckY);
   drawGlassVessels(width, height, deckY);
   drawValveControls(width, height);
+  drawEclipseShadow(width, height);
   drawDroplets();
   drawMissPulses();
   drawLockFeedback(width, height);

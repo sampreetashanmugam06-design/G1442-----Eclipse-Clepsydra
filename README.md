@@ -13,6 +13,7 @@ Open `index.html` in a modern web browser to view the game canvas.
 - Adjust its gate with W/S or Up/Down.
 - Press Space or Enter to lock the vessel when its fill is within 5.5 percentage points of the target. A successful lock freezes the liquid in gold and awards 100 points.
 - A mistimed lock costs 12 stability points and creates coral pulses. The watch ends at 0% stability; restart to begin again.
+- After the Quiet Balcony's 19-second shadow delay, the eclipse sweeps back and forth every 24 seconds. Gates inside the umbra flow at 0.34x speed.
 
 ## Project structure
 
