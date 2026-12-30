@@ -11,6 +11,11 @@ if (!context) {
 }
 
 const introModal = document.querySelector("#intro-modal");
+const tideMetric = document.querySelector("#tide-value");
+if (!(tideMetric instanceof HTMLElement)) {
+  throw new Error("The tide status indicator could not be found.");
+}
+
 const palette = getComputedStyle(document.documentElement);
 const colors = {
   darkPanel: palette.getPropertyValue("--color-dark-panel").trim(),
@@ -47,7 +52,11 @@ const state = {
   elapsedTime: 0,
   lastFrameTime: null,
   selectedVesselIndex: 1,
+  tideElapsedSeconds: 0,
+  tideLevel: 0,
+  tideMode: "FLOOD",
   valveOpenings: VESSEL_POSITIONS.map(() => 50),
+  vesselFillLevels: VESSEL_POSITIONS.map(() => 0.44),
   droplets: [],
 };
 const stars = createStarfield(STAR_COUNT);
@@ -70,6 +79,36 @@ function createStarfield(count) {
 
 function update(deltaTime) {
   state.elapsedTime += deltaTime;
+  state.tideElapsedSeconds += deltaTime;
+
+  const phaseDuration = state.currentLevel.tideSpeed === "fast" ? 8 : 12;
+  const cyclePosition = state.tideElapsedSeconds % (phaseDuration * 2);
+  const tideMode = cyclePosition < phaseDuration ? "FLOOD" : "EBB";
+
+  state.tideLevel =
+    tideMode === "FLOOD"
+      ? cyclePosition / phaseDuration
+      : 1 - (cyclePosition - phaseDuration) / phaseDuration;
+
+  if (tideMode !== state.tideMode) {
+    state.tideMode = tideMode;
+    tideMetric.textContent = tideMode;
+  }
+
+  const direction = tideMode === "FLOOD" ? 1 : -1;
+  const speedMultiplier = state.currentLevel.tideSpeed === "fast" ? 1.6 : 1;
+  const unlockedCount = Math.min(state.currentLevel.vesselCount, VESSEL_POSITIONS.length);
+
+  for (let index = 0; index < unlockedCount; index += 1) {
+    const opening = state.valveOpenings[index] / 100;
+    const levelChange = direction * opening * 0.035 * speedMultiplier * deltaTime;
+
+    state.vesselFillLevels[index] = Math.max(
+      0.08,
+      Math.min(0.86, state.vesselFillLevels[index] + levelChange)
+    );
+  }
+
   state.droplets = state.droplets.filter((droplet) => {
     droplet.age += deltaTime;
     droplet.x += droplet.velocityX * deltaTime;
@@ -181,9 +220,20 @@ function drawAqueductPipes(width, height) {
   const arrowCount = 5;
   const arrowMargin = 24;
   const arrowTravel = pipeLength - arrowMargin * 2;
+  const unlockedOpenings = state.valveOpenings.slice(
+    0,
+    Math.min(state.currentLevel.vesselCount, VESSEL_POSITIONS.length)
+  );
+  const averageOpening =
+    unlockedOpenings.reduce((total, opening) => total + opening, 0) /
+    Math.max(unlockedOpenings.length, 1) /
+    100;
+  const speedMultiplier = state.currentLevel.tideSpeed === "fast" ? 1.5 : 1;
+  const flowSpeed = averageOpening * (80 + state.tideLevel * 80) * speedMultiplier;
+  const tideDirection = state.tideMode === "FLOOD" ? 1 : -1;
   const runs = [
-    { y: height * 0.59, direction: 1 },
-    { y: height * 0.65, direction: -1 },
+    { y: height * 0.59, direction: tideDirection },
+    { y: height * 0.65, direction: -tideDirection },
   ];
 
   context.save();
@@ -230,7 +280,7 @@ function drawAqueductPipes(width, height) {
 
     for (let arrow = 0; arrow < arrowCount; arrow += 1) {
       const offset =
-        (state.elapsedTime * 100 + (arrowTravel * arrow) / arrowCount) % arrowTravel;
+        (state.elapsedTime * flowSpeed + (arrowTravel * arrow) / arrowCount) % arrowTravel;
       const x =
         run.direction > 0
           ? startX + arrowMargin + offset
@@ -520,7 +570,7 @@ function drawVesselLiquid(centerX, topY, width, height, index, active) {
   const bottomY = topY + height;
   const levelY =
     topY +
-    height * 0.56 +
+    height * (1 - state.vesselFillLevels[index]) +
     Math.sin(state.elapsedTime * 1.6 + index * 1.7) * 2;
   const phase = state.elapsedTime * 2.5 + index;
   const liquid = context.createLinearGradient(0, levelY, 0, bottomY);
