@@ -162,6 +162,94 @@ function drawDomeRibs(width, height) {
   context.restore();
 }
 
+function drawAqueductPipes(width, height) {
+  const startX = width * 0.08;
+  const endX = width * 0.92;
+  const pipeLength = endX - startX;
+  const arrowCount = 5;
+  const arrowMargin = 24;
+  const arrowTravel = pipeLength - arrowMargin * 2;
+  const runs = [
+    { y: height * 0.59, direction: 1 },
+    { y: height * 0.65, direction: -1 },
+  ];
+
+  context.save();
+  context.lineCap = "round";
+
+  for (const run of runs) {
+    context.globalAlpha = 0.9;
+    context.lineWidth = 17;
+    context.strokeStyle = colors.darkPanel;
+    context.beginPath();
+    context.moveTo(startX, run.y);
+    context.lineTo(endX, run.y);
+    context.stroke();
+
+    context.globalAlpha = 0.95;
+    context.lineWidth = 13;
+    context.strokeStyle = colors.brass;
+    context.stroke();
+
+    context.lineWidth = 8;
+    context.strokeStyle = colors.darkRaised;
+    context.stroke();
+
+    context.globalAlpha = 0.8;
+    context.lineWidth = 1.5;
+    context.strokeStyle = colors.gold;
+    context.beginPath();
+    context.moveTo(startX + 8, run.y - 2);
+    context.lineTo(endX - 8, run.y - 2);
+    context.stroke();
+
+    context.globalAlpha = 1;
+    context.fillStyle = colors.brass;
+    for (let coupling = 0; coupling < 5; coupling += 1) {
+      const x = startX + (pipeLength * coupling) / 4;
+      context.fillRect(x - 2, run.y - 8, 4, 16);
+    }
+
+    context.globalAlpha = 0.95;
+    context.strokeStyle = colors.cyan;
+    context.lineWidth = 3;
+    context.shadowColor = colors.cyan;
+    context.shadowBlur = 8;
+
+    for (let arrow = 0; arrow < arrowCount; arrow += 1) {
+      const offset =
+        (state.elapsedTime * 100 + (arrowTravel * arrow) / arrowCount) % arrowTravel;
+      const x =
+        run.direction > 0
+          ? startX + arrowMargin + offset
+          : endX - arrowMargin - offset;
+
+      context.beginPath();
+      context.moveTo(x - run.direction * 22, run.y);
+      context.lineTo(x - run.direction * 8, run.y);
+      context.stroke();
+
+      context.fillStyle = colors.cyan;
+      context.beginPath();
+      context.moveTo(x, run.y);
+      context.lineTo(x - run.direction * 11, run.y - 7);
+      context.lineTo(x - run.direction * 11, run.y + 7);
+      context.closePath();
+      context.fill();
+
+      context.beginPath();
+      context.moveTo(x - run.direction * 11, run.y - 7);
+      context.lineTo(x, run.y);
+      context.lineTo(x - run.direction * 11, run.y + 7);
+      context.stroke();
+    }
+
+    context.shadowBlur = 0;
+  }
+
+  context.restore();
+}
+
 function drawHorizon(width, height) {
   const floorY = height * 0.89;
   const floor = context.createLinearGradient(0, floorY, 0, height);
@@ -292,6 +380,7 @@ function render() {
   drawStarfield(width, height);
   drawColumns(width, height);
   drawDomeRibs(width, height);
+  drawAqueductPipes(width, height);
   drawHorizon(width, height);
   const deckY = drawBalconyPlatform(width, height);
   drawBalconyRailings(width, height, deckY);
