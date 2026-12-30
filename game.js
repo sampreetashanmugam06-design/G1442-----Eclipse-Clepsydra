@@ -42,9 +42,11 @@ const LEVEL_CONFIGS = [
 ];
 const VESSEL_POSITIONS = [0.28, 0.5, 0.72];
 const state = {
+  currentLevel: LEVEL_CONFIGS[0],
   deltaTime: 0,
   elapsedTime: 0,
   lastFrameTime: null,
+  selectedVesselIndex: 1,
   valveOpenings: VESSEL_POSITIONS.map(() => 50),
 };
 const stars = createStarfield(STAR_COUNT);
@@ -633,10 +635,14 @@ function drawGlassVessel(centerX, bottomY, index, active) {
 function drawGlassVessels(width, height, deckY) {
   const pedestalTopY = deckY - height * 0.13;
   const vesselBottomY = pedestalTopY + 10;
-  const activeIndex = 1;
 
   VESSEL_POSITIONS.forEach((position, index) => {
-    drawGlassVessel(width * position, vesselBottomY, index, index === activeIndex);
+    drawGlassVessel(
+      width * position,
+      vesselBottomY,
+      index,
+      index === state.selectedVesselIndex
+    );
   });
 }
 
@@ -763,32 +769,103 @@ function getCanvasPoint(event) {
   };
 }
 
+function getUnlockedVesselIndices() {
+  const unlockedCount = Math.min(state.currentLevel.vesselCount, VESSEL_POSITIONS.length);
+
+  return Array.from({ length: unlockedCount }, (_, index) => index);
+}
+
+function selectAdjacentVessel(direction) {
+  const unlockedVessels = getUnlockedVesselIndices();
+
+  if (unlockedVessels.length === 0) {
+    return;
+  }
+
+  const currentPosition = unlockedVessels.indexOf(state.selectedVesselIndex);
+  const nextPosition =
+    currentPosition === -1
+      ? direction > 0
+        ? 0
+        : unlockedVessels.length - 1
+      : (currentPosition + direction + unlockedVessels.length) % unlockedVessels.length;
+
+  state.selectedVesselIndex = unlockedVessels[nextPosition];
+}
+
+function getVesselHitIndex(x, y) {
+  const deckY = canvas.height * 0.82;
+  const pedestalTopY = deckY - canvas.height * 0.13;
+  const vesselBottomY = pedestalTopY + 10;
+  const vesselTopY = vesselBottomY - canvas.height * 0.15;
+  const hitHalfWidth = (canvas.width * 0.105) / 2;
+
+  for (const index of getUnlockedVesselIndices()) {
+    const centerX = canvas.width * VESSEL_POSITIONS[index];
+
+    if (
+      Math.abs(x - centerX) <= hitHalfWidth &&
+      y >= vesselTopY - 8 &&
+      y <= deckY + 2
+    ) {
+      return index;
+    }
+  }
+
+  return -1;
+}
+
 function handleCanvasClick(event) {
   const point = getCanvasPoint(event);
   const control = getValveControlHit(point.x, point.y);
 
-  if (!control) {
+  if (control) {
+    state.valveOpenings[control.index] = Math.max(
+      0,
+      Math.min(100, state.valveOpenings[control.index] + control.change)
+    );
+    canvas.focus({ preventScroll: true });
     return;
   }
 
-  state.valveOpenings[control.index] = Math.max(
-    0,
-    Math.min(100, state.valveOpenings[control.index] + control.change)
-  );
+  const vesselIndex = getVesselHitIndex(point.x, point.y);
+
+  if (vesselIndex !== -1) {
+    state.selectedVesselIndex = vesselIndex;
+    canvas.focus({ preventScroll: true });
+  }
+}
+
+function handleCanvasKeyDown(event) {
+  const key = event.key.toLowerCase();
+  let direction = 0;
+
+  if (key === "arrowleft" || key === "a") {
+    direction = -1;
+  } else if (key === "arrowright" || key === "d" || key === "tab") {
+    direction = event.shiftKey ? -1 : 1;
+  } else {
+    return;
+  }
+
+  event.preventDefault();
+  selectAdjacentVessel(direction);
 }
 
 function updateCanvasCursor(event) {
   const point = getCanvasPoint(event);
-  canvas.style.cursor = getValveControlHit(point.x, point.y) ? "pointer" : "default";
+  const overValveControl = getValveControlHit(point.x, point.y);
+  const overVessel = getVesselHitIndex(point.x, point.y) !== -1;
+
+  canvas.style.cursor = overValveControl || overVessel ? "pointer" : "default";
 }
 
 function drawPedestals(width, height, deckY) {
   const pedestalWidth = width * 0.105;
-  const activeIndex = 1;
 
   VESSEL_POSITIONS.forEach((position, index) => {
     const centerX = width * position;
-    const active = index === activeIndex;
+    const active = index === state.selectedVesselIndex;
 
     drawPedestalHalo(centerX, deckY, pedestalWidth * (active ? 0.82 : 0.7), active, index);
     drawStonePedestal(centerX, deckY, height, pedestalWidth, active);
@@ -837,6 +914,7 @@ function gameLoop(timestamp) {
 }
 
 canvas.addEventListener("click", handleCanvasClick);
+canvas.addEventListener("keydown", handleCanvasKeyDown);
 canvas.addEventListener("pointermove", updateCanvasCursor);
 canvas.addEventListener("pointerleave", () => {
   canvas.style.cursor = "default";
