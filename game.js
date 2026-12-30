@@ -40,10 +40,12 @@ const LEVEL_CONFIGS = [
     tideSpeed: "fast",
   },
 ];
+const VESSEL_POSITIONS = [0.28, 0.5, 0.72];
 const state = {
   deltaTime: 0,
   elapsedTime: 0,
   lastFrameTime: null,
+  valveOpenings: VESSEL_POSITIONS.map(() => 50),
 };
 const stars = createStarfield(STAR_COUNT);
 
@@ -629,22 +631,162 @@ function drawGlassVessel(centerX, bottomY, index, active) {
 }
 
 function drawGlassVessels(width, height, deckY) {
-  const positions = [0.28, 0.5, 0.72];
   const pedestalTopY = deckY - height * 0.13;
   const vesselBottomY = pedestalTopY + 10;
   const activeIndex = 1;
 
-  positions.forEach((position, index) => {
+  VESSEL_POSITIONS.forEach((position, index) => {
     drawGlassVessel(width * position, vesselBottomY, index, index === activeIndex);
   });
 }
 
+function getValveLayout(width, height, index) {
+  const x = width * VESSEL_POSITIONS[index] - width * 0.08;
+  const y = height * 0.59;
+  const buttonY = y + height * 0.055;
+
+  return {
+    x,
+    y,
+    buttons: [
+      { x: x - 18, y: buttonY, change: -10, label: "-" },
+      { x: x + 18, y: buttonY, change: 10, label: "+" },
+    ],
+  };
+}
+
+function drawGateValve(x, y, opening) {
+  const rotation = (opening / 100) * Math.PI * 2;
+
+  context.save();
+  context.fillStyle = colors.darkPanel;
+  context.beginPath();
+  context.arc(x, y, 16, 0, Math.PI * 2);
+  context.fill();
+
+  context.strokeStyle = colors.brass;
+  context.lineWidth = 4;
+  context.beginPath();
+  context.arc(x, y, 14, 0, Math.PI * 2);
+  context.stroke();
+
+  context.strokeStyle = colors.gold;
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.arc(x, y, 10, 0, Math.PI * 2);
+  context.stroke();
+
+  context.lineWidth = 2.5;
+  for (let spoke = 0; spoke < 3; spoke += 1) {
+    const angle = rotation + (spoke * Math.PI * 2) / 3;
+
+    context.beginPath();
+    context.moveTo(x + Math.cos(angle) * 3, y + Math.sin(angle) * 3);
+    context.lineTo(x + Math.cos(angle) * 10, y + Math.sin(angle) * 10);
+    context.stroke();
+  }
+
+  context.fillStyle = colors.gold;
+  context.beginPath();
+  context.arc(x, y, 3.5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawValveOpeningBadge(x, y, opening) {
+  const badgeWidth = 54;
+  const badgeHeight = 20;
+
+  context.save();
+  context.fillStyle = colors.darkPanel;
+  context.fillRect(x - badgeWidth / 2, y - badgeHeight / 2, badgeWidth, badgeHeight);
+  context.strokeStyle = colors.brass;
+  context.lineWidth = 1;
+  context.strokeRect(x - badgeWidth / 2, y - badgeHeight / 2, badgeWidth, badgeHeight);
+
+  context.fillStyle = colors.gold;
+  context.font = "bold 12px Segoe UI, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(`${opening}%`, x, y + 0.5);
+  context.restore();
+}
+
+function drawValveControlButton(button) {
+  context.save();
+  context.fillStyle = colors.darkPanel;
+  context.strokeStyle = colors.brass;
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.arc(button.x, button.y, 12, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+
+  context.fillStyle = colors.ivory;
+  context.font = "bold 16px Segoe UI, sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(button.label, button.x, button.y - 0.5);
+  context.restore();
+}
+
+function drawValveControls(width, height) {
+  state.valveOpenings.forEach((opening, index) => {
+    const layout = getValveLayout(width, height, index);
+
+    drawGateValve(layout.x, layout.y, opening);
+    drawValveOpeningBadge(layout.x, layout.y - 31, opening);
+    layout.buttons.forEach(drawValveControlButton);
+  });
+}
+
+function getValveControlHit(x, y) {
+  for (let index = 0; index < VESSEL_POSITIONS.length; index += 1) {
+    const { buttons } = getValveLayout(canvas.width, canvas.height, index);
+
+    for (const button of buttons) {
+      if (Math.hypot(x - button.x, y - button.y) <= 15) {
+        return { index, change: button.change };
+      }
+    }
+  }
+
+  return null;
+}
+
+function getCanvasPoint(event) {
+  const bounds = canvas.getBoundingClientRect();
+
+  return {
+    x: (event.clientX - bounds.left) * (canvas.width / bounds.width),
+    y: (event.clientY - bounds.top) * (canvas.height / bounds.height),
+  };
+}
+
+function handleCanvasClick(event) {
+  const point = getCanvasPoint(event);
+  const control = getValveControlHit(point.x, point.y);
+
+  if (!control) {
+    return;
+  }
+
+  state.valveOpenings[control.index] = Math.max(
+    0,
+    Math.min(100, state.valveOpenings[control.index] + control.change)
+  );
+}
+
+function updateCanvasCursor(event) {
+  const point = getCanvasPoint(event);
+  canvas.style.cursor = getValveControlHit(point.x, point.y) ? "pointer" : "default";
+}
+
 function drawPedestals(width, height, deckY) {
-  const positions = [0.28, 0.5, 0.72];
   const pedestalWidth = width * 0.105;
   const activeIndex = 1;
 
-  positions.forEach((position, index) => {
+  VESSEL_POSITIONS.forEach((position, index) => {
     const centerX = width * position;
     const active = index === activeIndex;
 
@@ -670,6 +812,7 @@ function render() {
   drawBalconyRailings(width, height, deckY);
   drawPedestals(width, height, deckY);
   drawGlassVessels(width, height, deckY);
+  drawValveControls(width, height);
 
   context.fillStyle = colors.ivory;
   context.font = "24px Segoe UI, sans-serif";
@@ -692,6 +835,12 @@ function gameLoop(timestamp) {
   render();
   requestAnimationFrame(gameLoop);
 }
+
+canvas.addEventListener("click", handleCanvasClick);
+canvas.addEventListener("pointermove", updateCanvasCursor);
+canvas.addEventListener("pointerleave", () => {
+  canvas.style.cursor = "default";
+});
 
 introModal.showModal();
 requestAnimationFrame(gameLoop);
