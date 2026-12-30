@@ -369,6 +369,107 @@ function drawBalconyRailings(width, height, deckY) {
   context.restore();
 }
 
+function drawPedestalHalo(centerX, deckY, radiusX, active, index) {
+  const pulse = 0.72 + ((Math.sin(state.elapsedTime * 2.2 + index) + 1) / 2) * 0.28;
+
+  context.save();
+  context.globalAlpha = active ? pulse : 0.2;
+  context.strokeStyle = colors.cyan;
+  context.lineWidth = active ? 2.5 : 1.2;
+  context.shadowColor = colors.cyan;
+  context.shadowBlur = active ? 24 : 7;
+  context.beginPath();
+  context.ellipse(centerX, deckY - 1, radiusX, 7, 0, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+}
+
+function drawStonePedestal(centerX, deckY, height, width, active) {
+  const pedestalHeight = height * 0.13;
+  const topY = deckY - pedestalHeight;
+  const shaftTopY = topY + 21;
+  const shaftBottomY = deckY - 17;
+  const topHalfWidth = width * 0.29;
+  const baseHalfWidth = width * 0.39;
+  const baseGradient = context.createLinearGradient(
+    centerX - width / 2,
+    deckY - 14,
+    centerX + width / 2,
+    deckY - 14
+  );
+
+  baseGradient.addColorStop(0, colors.stoneShadow);
+  baseGradient.addColorStop(0.5, colors.stone);
+  baseGradient.addColorStop(1, colors.stoneShadow);
+
+  context.save();
+  context.fillStyle = baseGradient;
+
+  context.beginPath();
+  context.moveTo(centerX - width * 0.43, deckY - 15);
+  context.lineTo(centerX + width * 0.43, deckY - 15);
+  context.lineTo(centerX + width * 0.5, deckY);
+  context.lineTo(centerX - width * 0.5, deckY);
+  context.closePath();
+  context.fill();
+
+  context.globalAlpha = 0.85;
+  context.fillStyle = colors.brass;
+  context.fillRect(centerX - width * 0.44, deckY - 16, width * 0.88, 3);
+
+  context.globalAlpha = 1;
+  context.fillStyle = baseGradient;
+  context.beginPath();
+  context.moveTo(centerX - topHalfWidth, shaftTopY);
+  context.lineTo(centerX + topHalfWidth, shaftTopY);
+  context.lineTo(centerX + baseHalfWidth, shaftBottomY);
+  context.lineTo(centerX - baseHalfWidth, shaftBottomY);
+  context.closePath();
+  context.fill();
+
+  context.fillStyle = colors.stone;
+  context.fillRect(centerX - width * 0.45, topY + 10, width * 0.9, 12);
+  context.fillStyle = colors.brass;
+  context.globalAlpha = 0.9;
+  context.fillRect(centerX - width * 0.46, topY + 18, width * 0.92, 3);
+  context.fillRect(centerX - width * 0.4, shaftBottomY - 2, width * 0.8, 3);
+
+  context.globalAlpha = 0.58;
+  context.strokeStyle = active ? colors.gold : colors.brass;
+  context.lineWidth = 1;
+  context.strokeRect(centerX - width * 0.17, topY + 28, width * 0.34, height * 0.052);
+  context.beginPath();
+  context.moveTo(centerX, topY + 31);
+  context.lineTo(centerX + 4, topY + 36);
+  context.lineTo(centerX, topY + 41);
+  context.lineTo(centerX - 4, topY + 36);
+  context.closePath();
+  context.stroke();
+
+  context.globalAlpha = 1;
+  context.strokeStyle = colors.gold;
+  context.lineWidth = active ? 2 : 1;
+  context.beginPath();
+  context.moveTo(centerX - width * 0.45, topY + 9);
+  context.lineTo(centerX + width * 0.45, topY + 9);
+  context.stroke();
+  context.restore();
+}
+
+function drawPedestals(width, height, deckY) {
+  const positions = [0.28, 0.5, 0.72];
+  const pedestalWidth = width * 0.105;
+  const activeIndex = 1;
+
+  positions.forEach((position, index) => {
+    const centerX = width * position;
+    const active = index === activeIndex;
+
+    drawPedestalHalo(centerX, deckY, pedestalWidth * (active ? 0.82 : 0.7), active, index);
+    drawStonePedestal(centerX, deckY, height, pedestalWidth, active);
+  });
+}
+
 function render() {
   const { width, height } = canvas;
 
@@ -384,6 +485,7 @@ function render() {
   drawHorizon(width, height);
   const deckY = drawBalconyPlatform(width, height);
   drawBalconyRailings(width, height, deckY);
+  drawPedestals(width, height, deckY);
 
   context.fillStyle = colors.ivory;
   context.font = "24px Segoe UI, sans-serif";
