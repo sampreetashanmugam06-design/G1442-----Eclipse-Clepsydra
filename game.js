@@ -43,6 +43,10 @@ const gameOverRestartButton = document.querySelector("#game-over-restart");
 if (!(gameOverRestartButton instanceof HTMLButtonElement)) {
   throw new Error("The game-over restart button could not be found.");
 }
+const tutorialBanner = document.querySelector("#level1-tutorial");
+if (!(tutorialBanner instanceof HTMLElement)) {
+  throw new Error("The level tutorial banner could not be found.");
+}
 
 const palette = getComputedStyle(document.documentElement);
 const colors = {
@@ -98,7 +102,7 @@ const state = {
   vesselFillLevels: VESSEL_POSITIONS.map(() => TARGET_FILL_LEVEL),
   lockedVessels: VESSEL_POSITIONS.map(() => false),
   droplets: [],
-  missPulses: [],
+  pulseRings: [],
   lockFeedback: "",
   lockFeedbackIsSuccess: false,
   lockFeedbackUntil: 0,
@@ -162,7 +166,7 @@ function isGateInUmbra(index, shadow, width, height) {
 }
 
 function update(deltaTime) {
-  state.missPulses = state.missPulses.filter((pulse) => {
+  state.pulseRings = state.pulseRings.filter((pulse) => {
     pulse.age += deltaTime;
     return pulse.age < pulse.lifetime;
   });
@@ -190,6 +194,23 @@ function update(deltaTime) {
   if (tideMode !== state.tideMode) {
     state.tideMode = tideMode;
     tideMetric.textContent = tideMode;
+
+    if (!introModal.open) {
+      const pulseY = canvas.height * 0.62;
+
+      spawnPulseRings(
+        canvas.width / 2,
+        pulseY,
+        tideMode === "FLOOD" ? colors.cyan : colors.gold,
+        {
+          count: 2,
+          maxRadius: canvas.width * 0.42,
+          lifetime: 1.25,
+          stagger: 0.25,
+        }
+      );
+      spawnWaterDroplets(canvas.width / 2, pulseY, 14);
+    }
   }
 
   const direction = tideMode === "FLOOD" ? 1 : -1;
@@ -224,6 +245,7 @@ function update(deltaTime) {
     droplet.age += deltaTime;
     droplet.x += droplet.velocityX * deltaTime;
     droplet.y += droplet.velocityY * deltaTime;
+    droplet.velocityX *= 1 - deltaTime * 0.35;
     droplet.velocityY += 180 * deltaTime;
     return droplet.age < droplet.lifetime;
   });
@@ -986,10 +1008,8 @@ function drawValveControls(width, height) {
   });
 }
 
-function spawnDropletBurst(index) {
-  const { x, y } = getValveLayout(canvas.width, canvas.height, index);
-
-  for (let droplet = 0; droplet < 10; droplet += 1) {
+function spawnWaterDroplets(x, y, count) {
+  for (let droplet = 0; droplet < count; droplet += 1) {
     const lifetime = 0.45 + Math.random() * 0.35;
 
     state.droplets.push({
@@ -999,19 +1019,25 @@ function spawnDropletBurst(index) {
       velocityX: (Math.random() - 0.5) * 110,
       velocityY: -35 - Math.random() * 75,
       x: x + (Math.random() - 0.5) * 12,
-      y: y - 8,
+      y,
     });
   }
 }
 
-function spawnMissPulses(index) {
-  const x = canvas.width * VESSEL_POSITIONS[index];
-  const y = getVesselTargetY(canvas.height);
+function spawnDropletBurst(index) {
+  const { x, y } = getValveLayout(canvas.width, canvas.height, index);
+  spawnWaterDroplets(x, y - 8, 10);
+}
 
-  for (let pulse = 0; pulse < 3; pulse += 1) {
-    state.missPulses.push({
-      age: -pulse * 0.14,
-      lifetime: 0.72,
+function spawnPulseRings(x, y, color, options = {}) {
+  const { count = 3, maxRadius = 54, lifetime = 0.72, stagger = 0.14 } = options;
+
+  for (let ring = 0; ring < count; ring += 1) {
+    state.pulseRings.push({
+      age: -ring * stagger,
+      color,
+      lifetime,
+      maxRadius,
       x,
       y,
     });
@@ -1068,24 +1094,24 @@ function drawDroplets() {
   context.restore();
 }
 
-function drawMissPulses() {
+function drawPulseRings() {
   context.save();
-  context.strokeStyle = colors.coral;
-  context.shadowColor = colors.coral;
-  context.shadowBlur = 14;
 
-  for (const pulse of state.missPulses) {
+  for (const pulse of state.pulseRings) {
     if (pulse.age < 0) {
       continue;
     }
 
     const progress = pulse.age / pulse.lifetime;
-    const radius = 12 + progress * 42;
+    const radius = 12 + progress * (pulse.maxRadius - 12);
 
     context.globalAlpha = (1 - progress) * 0.9;
     context.lineWidth = 1.5 + (1 - progress) * 2;
+    context.strokeStyle = pulse.color;
+    context.shadowColor = pulse.color;
+    context.shadowBlur = 14;
     context.beginPath();
-    context.ellipse(pulse.x, pulse.y, radius * 0.72, radius, 0, 0, Math.PI * 2);
+    context.arc(pulse.x, pulse.y, radius, 0, Math.PI * 2);
     context.stroke();
   }
 
@@ -1179,7 +1205,7 @@ function restartGame() {
   state.vesselFillLevels = VESSEL_POSITIONS.map(() => TARGET_FILL_LEVEL);
   state.lockedVessels = VESSEL_POSITIONS.map(() => false);
   state.droplets = [];
-  state.missPulses = [];
+  state.pulseRings = [];
   state.lockFeedback = "";
   state.lockFeedbackIsSuccess = false;
   state.lockFeedbackUntil = 0;
@@ -1215,12 +1241,25 @@ function lockSelectedVessel() {
         remainingVessels.find((vesselIndex) => vesselIndex > index) ?? remainingVessels[0];
     }
 
+    const targetX = canvas.width * VESSEL_POSITIONS[index];
+    const targetY = getVesselTargetY(canvas.height);
+    spawnPulseRings(targetX, targetY, colors.gold, {
+      count: 3,
+      maxRadius: 66,
+      lifetime: 0.8,
+      stagger: 0.12,
+    });
+    spawnWaterDroplets(targetX, targetY, 14);
     state.lockFeedback = `VESSEL SYNCHRONIZED +${LOCK_SCORE}`;
   } else {
     state.lockFeedback = `OUT OF SYNC - ${(difference * 100).toFixed(1)}% OFF TARGET`;
     state.stability = Math.max(0, state.stability - 12);
     updateStabilityDisplay();
-    spawnMissPulses(index);
+    spawnPulseRings(
+      canvas.width * VESSEL_POSITIONS[index],
+      getVesselTargetY(canvas.height),
+      colors.coral
+    );
   }
 
   state.lockFeedbackIsSuccess = isSynchronized;
@@ -1358,6 +1397,10 @@ function drawLockFeedback(width, height) {
 
 function render() {
   const { width, height } = canvas;
+  const hideTutorial = state.currentLevel.id !== 1;
+  if (tutorialBanner.hidden !== hideTutorial) {
+    tutorialBanner.hidden = hideTutorial;
+  }
 
   context.clearRect(0, 0, width, height);
   context.fillStyle = colors.darkPanel;
@@ -1376,7 +1419,7 @@ function render() {
   drawValveControls(width, height);
   drawEclipseShadow(width, height);
   drawDroplets();
-  drawMissPulses();
+  drawPulseRings();
   drawLockFeedback(width, height);
 
   context.fillStyle = colors.ivory;

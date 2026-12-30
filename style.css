@@ -285,6 +285,38 @@ body {
   text-transform: uppercase;
 }
 
+.tutorial-banner {
+  position: absolute;
+  z-index: 2;
+  right: 1rem;
+  bottom: 0.75rem;
+  left: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  background: rgb(9 13 24 / 88%);
+  color: var(--color-ivory);
+  font-size: 0.64rem;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+
+.tutorial-banner[hidden] {
+  display: none;
+}
+
+.tutorial-banner strong {
+  color: var(--color-gold);
+  font-size: 0.58rem;
+  letter-spacing: 0.14em;
+}
+
 .eyebrow {
   margin: 0 0 0.45rem;
   color: var(--color-gold);
@@ -503,6 +535,16 @@ body {
     padding-inline: 0.5rem;
     font-size: 0.82rem;
     white-space: nowrap;
+  }
+
+  .tutorial-banner {
+    right: 0.5rem;
+    bottom: 0.5rem;
+    left: 0.5rem;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.52rem;
   }
 
   .room-coordinate {
