@@ -18,6 +18,9 @@ const colors = {
   ivory: palette.getPropertyValue("--color-ivory").trim(),
   gold: palette.getPropertyValue("--color-gold").trim(),
   cyan: palette.getPropertyValue("--color-cyan").trim(),
+  stone: palette.getPropertyValue("--color-stone").trim(),
+  stoneShadow: palette.getPropertyValue("--color-stone-shadow").trim(),
+  brass: palette.getPropertyValue("--color-brass").trim(),
 };
 const MAX_DELTA_TIME_SECONDS = 0.05;
 const STAR_COUNT = 95;
@@ -178,6 +181,106 @@ function drawHorizon(width, height) {
   context.globalAlpha = 1;
 }
 
+function drawBalconyPlatform(width, height) {
+  const deckY = height * 0.82;
+  const fasciaY = deckY + height * 0.045;
+  const stone = context.createLinearGradient(0, deckY, 0, height);
+
+  stone.addColorStop(0, colors.stone);
+  stone.addColorStop(0.22, colors.stoneShadow);
+  stone.addColorStop(1, colors.darkRaised);
+
+  context.fillStyle = stone;
+  context.fillRect(0, deckY, width, height - deckY);
+
+  context.save();
+  context.globalAlpha = 0.25;
+  context.strokeStyle = colors.ivory;
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(0, deckY + 2);
+  context.lineTo(width, deckY + 2);
+  context.stroke();
+
+  context.globalAlpha = 0.82;
+  context.strokeStyle = colors.brass;
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(0, fasciaY);
+  context.lineTo(width, fasciaY);
+  context.stroke();
+
+  context.globalAlpha = 0.22;
+  context.strokeStyle = colors.ivory;
+  context.lineWidth = 1;
+  for (let section = 1; section < 12; section += 1) {
+    const x = (width * section) / 12;
+
+    context.beginPath();
+    context.moveTo(x, fasciaY + 8);
+    context.lineTo(x, height - 8);
+    context.stroke();
+  }
+
+  context.restore();
+  return deckY;
+}
+
+function drawBalconyRailings(width, height, deckY) {
+  const railInset = width * 0.045;
+  const railStart = railInset;
+  const railEnd = width - railInset;
+  const topRailY = height * 0.7;
+  const middleRailY = height * 0.76;
+  const postCount = 15;
+
+  context.save();
+  context.lineCap = "round";
+  context.strokeStyle = colors.brass;
+  context.lineWidth = 3;
+
+  for (let post = 0; post < postCount; post += 1) {
+    const x = railStart + ((railEnd - railStart) * post) / (postCount - 1);
+
+    context.globalAlpha = 0.9;
+    context.beginPath();
+    context.moveTo(x, topRailY + 5);
+    context.lineTo(x, deckY);
+    context.stroke();
+
+    context.globalAlpha = 0.7;
+    context.fillStyle = colors.brass;
+    context.fillRect(x - 4, deckY - 1, 8, 3);
+
+    context.globalAlpha = 1;
+    context.fillStyle = colors.gold;
+    context.beginPath();
+    context.arc(x, topRailY, 4.5, 0, Math.PI * 2);
+    context.fill();
+
+    context.globalAlpha = 0.7;
+    context.fillStyle = colors.ivory;
+    context.beginPath();
+    context.arc(x - 1.2, topRailY - 1.5, 1.1, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  context.globalAlpha = 1;
+  context.strokeStyle = colors.brass;
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(railStart, topRailY);
+  context.lineTo(railEnd, topRailY);
+  context.stroke();
+
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(railStart, middleRailY);
+  context.lineTo(railEnd, middleRailY);
+  context.stroke();
+  context.restore();
+}
+
 function render() {
   const { width, height } = canvas;
 
@@ -190,6 +293,8 @@ function render() {
   drawColumns(width, height);
   drawDomeRibs(width, height);
   drawHorizon(width, height);
+  const deckY = drawBalconyPlatform(width, height);
+  drawBalconyRailings(width, height, deckY);
 
   context.fillStyle = colors.ivory;
   context.font = "24px Segoe UI, sans-serif";

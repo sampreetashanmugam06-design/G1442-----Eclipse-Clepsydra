@@ -8,6 +8,9 @@
   --color-ivory-muted: #b9b8ad;
   --color-gold: #dfba71;
   --color-cyan: #75dce8;
+  --color-stone: #344149;
+  --color-stone-shadow: #202a30;
+  --color-brass: #bc9652;
   --color-border: rgb(223 186 113 / 24%);
   background: var(--color-dark);
   color: var(--color-ivory);
