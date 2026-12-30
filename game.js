@@ -77,6 +77,7 @@ const colors = {
 };
 const MAX_DELTA_TIME_SECONDS = 0.05;
 const STAR_COUNT = 95;
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const TARGET_FILL_LEVEL = 0.44;
 const LOCK_TOLERANCE = 0.055;
 const LOCK_SCORE = 100;
@@ -173,9 +174,10 @@ function getEclipseShadow(width, height) {
     return null;
   }
 
-  const sweepProgress =
-    ((state.gameplayElapsedSeconds - delay) % SHADOW_SWEEP_PERIOD_SECONDS) /
-    SHADOW_SWEEP_PERIOD_SECONDS;
+  const sweepProgress = prefersReducedMotion.matches
+    ? 0.25
+    : ((state.gameplayElapsedSeconds - delay) % SHADOW_SWEEP_PERIOD_SECONDS) /
+      SHADOW_SWEEP_PERIOD_SECONDS;
 
   return {
     centerX: width * (0.5 - 0.35 * Math.cos(sweepProgress * Math.PI * 2)),
@@ -208,10 +210,15 @@ function isGateInUmbra(index, shadow, width, height) {
 }
 
 function update(deltaTime) {
-  state.pulseRings = state.pulseRings.filter((pulse) => {
-    pulse.age += deltaTime;
-    return pulse.age < pulse.lifetime;
-  });
+  if (prefersReducedMotion.matches) {
+    state.pulseRings = [];
+    state.droplets = [];
+  } else {
+    state.pulseRings = state.pulseRings.filter((pulse) => {
+      pulse.age += deltaTime;
+      return pulse.age < pulse.lifetime;
+    });
+  }
 
   if (state.overlayState !== null || state.gameOver) {
     return;
@@ -370,7 +377,9 @@ function drawStarfield(width, height) {
   context.fillStyle = colors.ivory;
 
   for (const star of stars) {
-    const twinkle = (Math.sin(state.elapsedTime * star.twinkleSpeed + star.phase) + 1) / 2;
+    const twinkle = prefersReducedMotion.matches
+      ? 0.5
+      : (Math.sin(state.elapsedTime * star.twinkleSpeed + star.phase) + 1) / 2;
 
     context.globalAlpha = 0.35 + twinkle * 0.65;
     context.beginPath();
@@ -456,6 +465,7 @@ function drawAqueductPipes(width, height) {
     }, 0) / Math.max(activeVessels.length, 1);
   const speedMultiplier = state.currentLevel.tideSpeed === "fast" ? 1.5 : 1;
   const flowSpeed = averageOpening * (80 + state.tideLevel * 80) * speedMultiplier;
+  const animationTime = prefersReducedMotion.matches ? 0 : state.elapsedTime;
   const tideDirection = state.tideMode === "FLOOD" ? 1 : -1;
   const runs = [
     { y: height * 0.59, direction: tideDirection },
@@ -506,7 +516,7 @@ function drawAqueductPipes(width, height) {
 
     for (let arrow = 0; arrow < arrowCount; arrow += 1) {
       const offset =
-        (state.elapsedTime * flowSpeed + (arrowTravel * arrow) / arrowCount) % arrowTravel;
+        (animationTime * flowSpeed + (arrowTravel * arrow) / arrowCount) % arrowTravel;
       const x =
         run.direction > 0
           ? startX + arrowMargin + offset
@@ -658,7 +668,9 @@ function drawBalconyRailings(width, height, deckY) {
 }
 
 function drawPedestalHalo(centerX, deckY, radiusX, active, locked, index) {
-  const pulse = 0.72 + ((Math.sin(state.elapsedTime * 2.2 + index) + 1) / 2) * 0.28;
+  const pulse = prefersReducedMotion.matches
+    ? 1
+    : 0.72 + ((Math.sin(state.elapsedTime * 2.2 + index) + 1) / 2) * 0.28;
   const color = locked ? colors.gold : colors.cyan;
 
   context.save();
@@ -795,11 +807,12 @@ function drawVesselLiquid(centerX, topY, width, height, index, active, locked) {
   const leftX = centerX - width * 0.47;
   const rightX = centerX + width * 0.47;
   const bottomY = topY + height;
+  const reducedMotion = prefersReducedMotion.matches;
   const wavePhase = state.elapsedTime * 1.6 + index * 1.7;
   const levelY =
     topY +
     height * (1 - state.vesselFillLevels[index]) +
-    (locked ? 0 : Math.sin(wavePhase) * 2);
+    (locked || reducedMotion ? 0 : Math.sin(wavePhase) * 2);
   const phase = state.elapsedTime * 2.5 + index;
   const liquid = context.createLinearGradient(0, levelY, 0, bottomY);
 
@@ -815,7 +828,9 @@ function drawVesselLiquid(centerX, topY, width, height, index, active, locked) {
   context.moveTo(leftX, levelY);
   for (let step = 0; step <= 24; step += 1) {
     const x = leftX + ((rightX - leftX) * step) / 24;
-    const y = levelY + (locked ? 0 : Math.sin((x - centerX) * 0.12 + phase) * 2.5);
+    const y =
+      levelY +
+      (locked || reducedMotion ? 0 : Math.sin((x - centerX) * 0.12 + phase) * 2.5);
 
     context.lineTo(x, y);
   }
@@ -830,7 +845,9 @@ function drawVesselLiquid(centerX, topY, width, height, index, active, locked) {
   context.beginPath();
   for (let step = 0; step <= 24; step += 1) {
     const x = leftX + ((rightX - leftX) * step) / 24;
-    const y = levelY + (locked ? 0 : Math.sin((x - centerX) * 0.12 + phase) * 2.5);
+    const y =
+      levelY +
+      (locked || reducedMotion ? 0 : Math.sin((x - centerX) * 0.12 + phase) * 2.5);
 
     if (step === 0) {
       context.moveTo(x, y);
@@ -1045,6 +1062,10 @@ function drawValveControls(width, height) {
 }
 
 function spawnWaterDroplets(x, y, count) {
+  if (prefersReducedMotion.matches) {
+    return;
+  }
+
   for (let droplet = 0; droplet < count; droplet += 1) {
     const lifetime = 0.45 + Math.random() * 0.35;
 
@@ -1066,6 +1087,10 @@ function spawnDropletBurst(index) {
 }
 
 function spawnPulseRings(x, y, color, options = {}) {
+  if (prefersReducedMotion.matches) {
+    return;
+  }
+
   const { count = 3, maxRadius = 54, lifetime = 0.72, stagger = 0.14 } = options;
 
   for (let ring = 0; ring < count; ring += 1) {
@@ -1082,6 +1107,7 @@ function spawnPulseRings(x, y, color, options = {}) {
 
 function adjustValve(index, change) {
   if (
+    state.overlayState !== null ||
     state.gameOver ||
     index < 0 ||
     index >= state.currentLevel.vesselCount ||
@@ -1170,6 +1196,9 @@ function getValveControlHit(x, y) {
 
 function getCanvasPoint(event) {
   const bounds = canvas.getBoundingClientRect();
+  if (bounds.width === 0 || bounds.height === 0) {
+    return null;
+  }
 
   return {
     x: (event.clientX - bounds.left) * (canvas.width / bounds.width),
@@ -1436,11 +1465,15 @@ function getVesselHitIndex(x, y) {
 }
 
 function handleCanvasClick(event) {
-  if (state.gameOver) {
+  if (state.overlayState !== null || state.gameOver) {
     return;
   }
 
   const point = getCanvasPoint(event);
+  if (!point) {
+    return;
+  }
+
   const control = getValveControlHit(point.x, point.y);
 
   if (control) {
@@ -1458,7 +1491,7 @@ function handleCanvasClick(event) {
 }
 
 function handleCanvasKeyDown(event) {
-  if (state.gameOver) {
+  if (state.overlayState !== null || state.gameOver) {
     return;
   }
 
@@ -1489,6 +1522,20 @@ function handleCanvasKeyDown(event) {
     direction = event.shiftKey ? -1 : 1;
   } else {
     return;
+  }
+
+  if (key === "tab") {
+    const unlockedVessels = getUnlockedVesselIndices();
+    const currentPosition = unlockedVessels.indexOf(state.selectedVesselIndex);
+    const leavesCanvas =
+      currentPosition >= 0 &&
+      (direction > 0
+        ? currentPosition === unlockedVessels.length - 1
+        : currentPosition === 0);
+
+    if (leavesCanvas) {
+      return;
+    }
   }
 
   event.preventDefault();
@@ -1522,6 +1569,11 @@ function handleRestartShortcut(event) {
 
 function updateCanvasCursor(event) {
   const point = getCanvasPoint(event);
+  if (!point) {
+    canvas.style.cursor = "default";
+    return;
+  }
+
   const overValveControl = getValveControlHit(point.x, point.y);
   const overVessel = getVesselHitIndex(point.x, point.y) !== -1;
 
@@ -1554,7 +1606,9 @@ function drawLockFeedback(width, height) {
   }
 
   context.save();
-  context.globalAlpha = Math.min(1, state.lockFeedbackUntil - state.elapsedTime);
+  context.globalAlpha = prefersReducedMotion.matches
+    ? 1
+    : Math.min(1, state.lockFeedbackUntil - state.elapsedTime);
   context.fillStyle = state.lockFeedbackIsSuccess ? colors.gold : colors.ivory;
   context.font = "bold 15px Segoe UI, sans-serif";
   context.textAlign = "center";
