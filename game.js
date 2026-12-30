@@ -12,7 +12,15 @@ if (!context) {
 
 const introModal = document.querySelector("#intro-modal");
 const palette = getComputedStyle(document.documentElement);
+const colors = {
+  darkPanel: palette.getPropertyValue("--color-dark-panel").trim(),
+  darkRaised: palette.getPropertyValue("--color-dark-raised").trim(),
+  ivory: palette.getPropertyValue("--color-ivory").trim(),
+  gold: palette.getPropertyValue("--color-gold").trim(),
+  cyan: palette.getPropertyValue("--color-cyan").trim(),
+};
 const MAX_DELTA_TIME_SECONDS = 0.05;
+const STAR_COUNT = 95;
 const LEVEL_CONFIGS = [
   {
     id: 1,
@@ -34,23 +42,162 @@ const state = {
   elapsedTime: 0,
   lastFrameTime: null,
 };
+const stars = createStarfield(STAR_COUNT);
+
+function createStarfield(count) {
+  let seed = 0xc1e5d3;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  return Array.from({ length: count }, () => ({
+    x: random(),
+    y: 0.04 + random() * 0.66,
+    radius: 0.7 + random() * 1.7,
+    phase: random() * Math.PI * 2,
+    twinkleSpeed: 1.2 + random() * 2.4,
+  }));
+}
 
 function update(deltaTime) {
   state.elapsedTime += deltaTime;
+}
+
+function drawRadialGlow(width, height) {
+  const centerX = width * 0.5;
+  const centerY = height * 0.38;
+  const glow = context.createRadialGradient(
+    centerX,
+    centerY,
+    0,
+    centerX,
+    centerY,
+    width * 0.58
+  );
+
+  glow.addColorStop(0, colors.cyan);
+  glow.addColorStop(0.45, colors.cyan);
+  glow.addColorStop(1, "rgba(117, 220, 232, 0)");
+
+  context.save();
+  context.globalAlpha = 0.22;
+  context.fillStyle = glow;
+  context.fillRect(0, 0, width, height);
+  context.restore();
+}
+
+function drawStarfield(width, height) {
+  context.save();
+  context.fillStyle = colors.ivory;
+
+  for (const star of stars) {
+    const twinkle = (Math.sin(state.elapsedTime * star.twinkleSpeed + star.phase) + 1) / 2;
+
+    context.globalAlpha = 0.35 + twinkle * 0.65;
+    context.beginPath();
+    context.arc(star.x * width, star.y * height, star.radius, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  context.restore();
+}
+
+function drawColumns(width, height) {
+  const columnWidth = width * 0.026;
+  const top = height * 0.23;
+  const bottom = height * 0.91;
+
+  context.save();
+
+  for (const position of [0.075, 0.26, 0.74, 0.925]) {
+    const x = width * position - columnWidth / 2;
+    const columnGradient = context.createLinearGradient(x, top, x + columnWidth, top);
+
+    columnGradient.addColorStop(0, colors.darkPanel);
+    columnGradient.addColorStop(0.5, colors.darkRaised);
+    columnGradient.addColorStop(1, colors.darkPanel);
+
+    context.globalAlpha = 0.88;
+    context.fillStyle = columnGradient;
+    context.fillRect(x, top, columnWidth, bottom - top);
+
+    context.fillStyle = colors.darkRaised;
+    context.fillRect(x - columnWidth * 0.3, top - 8, columnWidth * 1.6, 12);
+    context.fillRect(x - columnWidth * 0.3, bottom - 4, columnWidth * 1.6, 12);
+
+    context.globalAlpha = 0.28;
+    context.strokeStyle = colors.gold;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(x + columnWidth * 0.3, top + 14);
+    context.lineTo(x + columnWidth * 0.3, bottom - 12);
+    context.stroke();
+  }
+
+  context.restore();
+}
+
+function drawDomeRibs(width, height) {
+  const centerX = width * 0.5;
+  const baseY = height * 0.9;
+
+  context.save();
+  context.lineWidth = 1.5;
+
+  for (let index = 0; index < 8; index += 1) {
+    const span = width * (0.12 + index * 0.0543);
+    const apexY = height * (0.56 - index * 0.06);
+
+    context.globalAlpha = 0.14 + index * 0.022;
+    context.strokeStyle = index === 3 || index === 7 ? colors.gold : colors.cyan;
+    context.beginPath();
+    context.ellipse(centerX, baseY, span, baseY - apexY, 0, Math.PI, Math.PI * 2);
+    context.stroke();
+  }
+
+  context.restore();
+}
+
+function drawHorizon(width, height) {
+  const floorY = height * 0.89;
+  const floor = context.createLinearGradient(0, floorY, 0, height);
+
+  floor.addColorStop(0, "rgba(9, 13, 24, 0)");
+  floor.addColorStop(1, colors.darkPanel);
+
+  context.fillStyle = floor;
+  context.fillRect(0, floorY, width, height - floorY);
+  context.strokeStyle = colors.gold;
+  context.globalAlpha = 0.34;
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(0, floorY);
+  context.lineTo(width, floorY);
+  context.stroke();
+  context.globalAlpha = 1;
 }
 
 function render() {
   const { width, height } = canvas;
 
   context.clearRect(0, 0, width, height);
-  context.fillStyle = palette.getPropertyValue("--color-dark-panel").trim();
+  context.fillStyle = colors.darkPanel;
   context.fillRect(0, 0, width, height);
 
-  context.fillStyle = palette.getPropertyValue("--color-ivory").trim();
+  drawRadialGlow(width, height);
+  drawStarfield(width, height);
+  drawColumns(width, height);
+  drawDomeRibs(width, height);
+  drawHorizon(width, height);
+
+  context.fillStyle = colors.ivory;
   context.font = "24px Segoe UI, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
+  context.globalAlpha = 0.78;
   context.fillText("Your adventure begins soon", width / 2, height / 2);
+  context.globalAlpha = 1;
 }
 
 function gameLoop(timestamp) {
